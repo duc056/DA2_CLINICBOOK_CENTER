@@ -32,13 +32,13 @@ public class LichHenApiController : ControllerBase
         int pageSize = 20)
     {
         if (page < 1)
-            return BadRequest(new { message = "Trang pháº£i lá»›n hÆ¡n hoáº·c báº±ng 1." });
+            return BadRequest(new { message = "Trang phải lớn hơn hoặc bằng 1." });
 
         if (pageSize < 1 || pageSize > 100)
-            return BadRequest(new { message = "pageSize pháº£i tá»« 1 Ä‘áº¿n 100." });
+            return BadRequest(new { message = "pageSize phải từ 1 đến 100." });
 
         if (from.HasValue && to.HasValue && from.Value.Date > to.Value.Date)
-            return BadRequest(new { message = "NgÃ y báº¯t Ä‘áº§u khÃ´ng Ä‘Æ°á»£c sau ngÃ y káº¿t thÃºc." });
+            return BadRequest(new { message = "Ngày bắt đầu không được sau ngày kết thúc." });
 
         var query = _context.LichHens
             .AsNoTracking()
@@ -132,7 +132,7 @@ public class LichHenApiController : ControllerBase
             .FirstOrDefaultAsync();
 
         if (item == null)
-            return NotFound(new { message = "KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n." });
+            return NotFound(new { message = "Không tìm thấy lịch hẹn." });
 
         return Ok(item);
     }
@@ -148,7 +148,7 @@ public class LichHenApiController : ControllerBase
             .FirstOrDefaultAsync(l => l.MaLichHen == id);
 
         if (lichHen == null)
-            return NotFound(new { message = "KhÃ´ng tÃ¬m tháº¥y lá»‹ch háº¹n." });
+            return NotFound(new { message = "Không tìm thấy lịch hẹn." });
 
         var trangThaiMoi = request.TrangThai.Trim();
         var trangThaiCu = lichHen.TrangThai;
@@ -160,7 +160,7 @@ public class LichHenApiController : ControllerBase
         {
             return Ok(new
             {
-                message = "Lá»‹ch háº¹n Ä‘Ã£ á»Ÿ tráº¡ng thÃ¡i nÃ y.",
+                message = "Lịch hẹn đã ở trạng thái này.",
                 maLichHen = id,
                 trangThai = trangThaiCu
             });
@@ -169,7 +169,7 @@ public class LichHenApiController : ControllerBase
         var maTaiKhoanText = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (!int.TryParse(maTaiKhoanText, out int maTaiKhoan))
-            return Unauthorized(new { message = "KhÃ´ng xÃ¡c Ä‘á»‹nh Ä‘Æ°á»£c tÃ i khoáº£n." });
+            return Unauthorized(new { message = "Không xác định được tài khoản." });
 
         lichHen.TrangThai = trangThaiMoi;
         lichHen.NgayCapNhat = DateTime.Now;
@@ -182,7 +182,7 @@ public class LichHenApiController : ControllerBase
             MaTaiKhoan = maTaiKhoan,
             ThoiGianThayDoi = DateTime.Now,
             GhiChu = string.IsNullOrWhiteSpace(request.GhiChu)
-                ? "Cáº­p nháº­t tráº¡ng thÃ¡i qua API"
+                ? "Cập nhật trạng thái qua API"
                 : request.GhiChu.Trim()
         });
 
@@ -190,7 +190,7 @@ public class LichHenApiController : ControllerBase
 
         return Ok(new
         {
-            message = "Cáº­p nháº­t tráº¡ng thÃ¡i thÃ nh cÃ´ng.",
+            message = "Cập nhật trạng thái thành công.",
             maLichHen = id,
             trangThaiCu,
             trangThaiMoi
@@ -200,7 +200,7 @@ public class LichHenApiController : ControllerBase
 
 public class CapNhatTrangThaiRequest
 {
-    [Required(ErrorMessage = "Vui lÃ²ng nháº­p tráº¡ng thÃ¡i.")]
+    [Required(ErrorMessage = "Vui lòng nhập trạng thái.")]
     [StringLength(30)]
     public string TrangThai { get; set; } = string.Empty;
 

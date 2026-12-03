@@ -63,7 +63,6 @@ builder.Services.AddAntiforgery(options =>
     options.HeaderName = "X-CSRF-TOKEN";
 });
 
-builder.Services.AddSwaggerGen();
 
 builder.Services.AddDistributedMemoryCache();
 
@@ -92,11 +91,6 @@ app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
 
 app.MapControllers();
 

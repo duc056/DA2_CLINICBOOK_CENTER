@@ -1,4 +1,6 @@
-﻿using System.Security.Claims;
+﻿
+using System.Data;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -22,14 +24,15 @@ namespace ClinicBook.Controllers
         {
             return int.TryParse(
                 User.FindFirstValue(ClaimTypes.NameIdentifier),
-                out int id
-            ) ? id : 0;
+                out int id) ? id : 0;
         }
 
         private async Task<int> GetMaBacSi()
         {
+            int maTaiKhoan = GetMaTaiKhoan();
+
             return await _context.BacSis
-                .Where(b => b.MaTaiKhoan == GetMaTaiKhoan())
+                .Where(b => b.MaTaiKhoan == maTaiKhoan)
                 .Select(b => b.MaBacSi)
                 .FirstOrDefaultAsync();
         }
@@ -41,10 +44,7 @@ namespace ClinicBook.Controllers
                 return true;
 
             if (User.IsInRole("BacSi"))
-            {
-                int maBacSi = await GetMaBacSi();
-                return maBacSi > 0 && ketQua.MaBacSi == maBacSi;
-            }
+                return ketQua.MaBacSi == await GetMaBacSi();
 
             if (User.IsInRole("BenhNhan"))
             {
@@ -52,8 +52,8 @@ namespace ClinicBook.Controllers
 
                 return await _context.BenhNhans.AnyAsync(b =>
                     b.MaTaiKhoan == maTaiKhoan &&
-                    b.MaBenhNhan == ketQua.MaLichHenNavigation.MaBenhNhan
-                );
+                    b.LichHens.Any(l =>
+                        l.MaLichHen == ketQua.MaLichHen));
             }
 
             return false;
@@ -63,42 +63,86 @@ namespace ClinicBook.Controllers
             int? maBacSi = null,
             int? maLichHen = null)
         {
-            var bacSiQuery = _context.BacSis.AsQueryable();
-            var lichHenQuery = _context.LichHens.AsQueryable();
+            int idBacSi = User.IsInRole("BacSi")
+                ? await GetMaBacSi()
+                : 0;
 
-            if (User.IsInRole("BacSi"))
+            var bacSis = await _context.BacSis
+                .Include(b => b.MaTaiKhoanNavigation)
+                .Where(b => idBacSi == 0 || b.MaBacSi == idBacSi)
+                .OrderBy(b => b.MaTaiKhoanNavigation.HoTen)
+                .ToListAsync();
+
+            ViewBag.MaBacSi = new SelectList(
+                bacSis.Select(b => new SelectListItem
+                {
+                    Value = b.MaBacSi.ToString(),
+                    Text = b.MaTaiKhoanNavigation.HoTen
+                }),
+                "Value",
+                "Text",
+                maBacSi ?? (idBacSi > 0 ? idBacSi : null));
+
+            ViewBag.TenBacSi = bacSis
+                .FirstOrDefault(b =>
+                    b.MaBacSi == (maBacSi ?? idBacSi))
+                ?.MaTaiKhoanNavigation.HoTen ?? "";
+
+            var lichHens = await _context.LichHens
+                .Include(l => l.MaBenhNhanNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Include(l => l.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Where(l =>
+                    l.TrangThai == "DaXacNhan" &&
+                    l.KetQuaKham == null &&
+                    (idBacSi == 0 || l.MaBacSi == idBacSi))
+                .OrderBy(l => l.ThoiGianBatDau)
+                .ToListAsync();
+
+            var danhSach = lichHens.Select(l => new SelectListItem
             {
-                int idBacSi = await GetMaBacSi();
+                Value = l.MaLichHen.ToString(),
+                Text = $"Lịch #{l.MaLichHen} | " +
+                       $"{l.MaBenhNhanNavigation.MaTaiKhoanNavigation.HoTen} | " +
+                       $"{l.MaBacSiNavigation.MaTaiKhoanNavigation.HoTen} | " +
+                       $"{l.ThoiGianBatDau:dd/MM/yyyy HH:mm}"
+            }).ToList();
 
-                bacSiQuery = bacSiQuery.Where(
-                    b => b.MaBacSi == idBacSi
-                );
-
-                lichHenQuery = lichHenQuery.Where(
-                    l => l.MaBacSi == idBacSi
-                );
-            }
-
-            ViewData["MaBacSi"] = new SelectList(
-                bacSiQuery,
-                "MaBacSi",
-                "MaBacSi",
-                maBacSi
-            );
-
-            ViewData["MaLichHen"] = new SelectList(
-                lichHenQuery,
-                "MaLichHen",
-                "MaLichHen",
-                maLichHen
-            );
+            ViewBag.MaLichHen = new SelectList(
+                danhSach,
+                "Value",
+                "Text",
+                maLichHen);
         }
 
+        private async Task<string> GetThongTinLichHen(int maLichHen)
+        {
+            var lichHen = await _context.LichHens
+                .Include(l => l.MaBenhNhanNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Include(l => l.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .FirstOrDefaultAsync(l => l.MaLichHen == maLichHen);
+
+            if (lichHen == null)
+                return "";
+
+            return $"Lịch #{lichHen.MaLichHen} | " +
+                   $"Bệnh nhân: {lichHen.MaBenhNhanNavigation.MaTaiKhoanNavigation.HoTen} | " +
+                   $"Bác sĩ: {lichHen.MaBacSiNavigation.MaTaiKhoanNavigation.HoTen} | " +
+                   $"Thời gian: {lichHen.ThoiGianBatDau:dd/MM/yyyy HH:mm}";
+        }
+
+        // DANH SÁCH KẾT QUẢ KHÁM
         public async Task<IActionResult> Index()
         {
             var query = _context.KetQuaKhams
                 .Include(k => k.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .Include(k => k.MaLichHenNavigation)
+                    .ThenInclude(l => l.MaBenhNhanNavigation)
+                        .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .AsQueryable();
 
             if (User.IsInRole("BacSi"))
@@ -117,9 +161,8 @@ namespace ClinicBook.Controllers
                 query = query.Where(k =>
                     _context.BenhNhans.Any(b =>
                         b.MaTaiKhoan == maTaiKhoan &&
-                        b.MaBenhNhan == k.MaLichHenNavigation.MaBenhNhan
-                    )
-                );
+                        b.LichHens.Any(l =>
+                            l.MaLichHen == k.MaLichHen)));
             }
             else if (!User.IsInRole("QuanTriVien") &&
                      !User.IsInRole("NhanVienTiepNhan"))
@@ -132,6 +175,7 @@ namespace ClinicBook.Controllers
                 .ToListAsync());
         }
 
+        // CHI TIẾT KẾT QUẢ KHÁM
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null)
@@ -139,7 +183,10 @@ namespace ClinicBook.Controllers
 
             var ketQua = await _context.KetQuaKhams
                 .Include(k => k.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .Include(k => k.MaLichHenNavigation)
+                    .ThenInclude(l => l.MaBenhNhanNavigation)
+                        .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .FirstOrDefaultAsync(k => k.MaKetQua == id);
 
             if (ketQua == null)
@@ -151,24 +198,35 @@ namespace ClinicBook.Controllers
             return View(ketQua);
         }
 
+        // GET: TẠO KẾT QUẢ KHÁM
         [Authorize(Roles = "QuanTriVien,BacSi")]
         public async Task<IActionResult> Create()
         {
-            if (User.IsInRole("BacSi") &&
-                await GetMaBacSi() == 0)
-                return Forbid();
+            var model = new KetQuaKham();
 
-            await LoadDropdowns();
-            return View();
+            if (User.IsInRole("BacSi"))
+            {
+                int maBacSi = await GetMaBacSi();
+
+                if (maBacSi == 0)
+                    return Forbid();
+
+                model.MaBacSi = maBacSi;
+            }
+
+            await LoadDropdowns(model.MaBacSi);
+            return View(model);
         }
 
+        // POST: TẠO KẾT QUẢ KHÁM
         [HttpPost]
         [Authorize(Roles = "QuanTriVien,BacSi")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(
-            [Bind("MaLichHen,TrieuChung,KetQua,LoiDan,NgayKham,MaBacSi")]
+            [Bind("MaLichHen,TrieuChung,KetQua,LoiDan,MaBacSi")]
             KetQuaKham ketQuaKham)
         {
+            // Bác sĩ luôn lấy mã từ tài khoản đăng nhập.
             if (User.IsInRole("BacSi"))
             {
                 int maBacSi = await GetMaBacSi();
@@ -177,53 +235,136 @@ namespace ClinicBook.Controllers
                     return Forbid();
 
                 ketQuaKham.MaBacSi = maBacSi;
+
+                // Không sử dụng giá trị MaBacSi gửi từ trình duyệt.
+                ModelState.Remove(nameof(KetQuaKham.MaBacSi));
             }
 
-            var lichHen = await _context.LichHens
-                .FirstOrDefaultAsync(l =>
-                    l.MaLichHen == ketQuaKham.MaLichHen
-                );
+            ModelState.Remove(nameof(KetQuaKham.MaBacSiNavigation));
+            ModelState.Remove(nameof(KetQuaKham.MaLichHenNavigation));
 
-            if (lichHen == null ||
-                lichHen.MaBacSi != ketQuaKham.MaBacSi)
-            {
+            if (ketQuaKham.MaLichHen <= 0)
                 ModelState.AddModelError(
-                    "MaLichHen",
-                    "Lá»‹ch háº¹n khÃ´ng há»£p lá»‡ hoáº·c khÃ´ng thuá»™c bÃ¡c sÄ© nÃ y."
-                );
+                    nameof(KetQuaKham.MaLichHen),
+                    "Vui lòng chọn lịch hẹn.");
+
+            if (ketQuaKham.MaBacSi <= 0)
+                ModelState.AddModelError(
+                    nameof(KetQuaKham.MaBacSi),
+                    "Vui lòng chọn bác sĩ.");
+
+            // Kiểm tra validation trước khi mở giao dịch.
+            if (!ModelState.IsValid)
+            {
+                await LoadDropdowns(
+                    ketQuaKham.MaBacSi,
+                    ketQuaKham.MaLichHen);
+
+                return View(ketQuaKham);
             }
 
-            if (ketQuaKham.NgayKham == default)
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.Serializable);
+
+            try
+            {
+                var lichHen = await _context.LichHens
+                    .FirstOrDefaultAsync(l =>
+                        l.MaLichHen == ketQuaKham.MaLichHen);
+
+                if (lichHen == null)
+                {
+                    ModelState.AddModelError(
+                        nameof(KetQuaKham.MaLichHen),
+                        "Không tìm thấy lịch hẹn.");
+                }
+                else if (lichHen.MaBacSi != ketQuaKham.MaBacSi)
+                {
+                    ModelState.AddModelError(
+                        nameof(KetQuaKham.MaLichHen),
+                        "Lịch hẹn không thuộc bác sĩ đã chọn.");
+                }
+                else if (lichHen.TrangThai != "DaXacNhan")
+                {
+                    ModelState.AddModelError(
+                        nameof(KetQuaKham.MaLichHen),
+                        "Chỉ được lập kết quả cho lịch hẹn đã xác nhận.");
+                }
+                else if (await _context.KetQuaKhams.AnyAsync(
+                    k => k.MaLichHen == ketQuaKham.MaLichHen))
+                {
+                    ModelState.AddModelError(
+                        nameof(KetQuaKham.MaLichHen),
+                        "Lịch hẹn này đã có kết quả khám.");
+                }
+
+                if (!ModelState.IsValid)
+                {
+                    await transaction.RollbackAsync();
+
+                    await LoadDropdowns(
+                        ketQuaKham.MaBacSi,
+                        ketQuaKham.MaLichHen);
+
+                    return View(ketQuaKham);
+                }
+
+                // Gán thời gian khám tại máy chủ.
                 ketQuaKham.NgayKham = DateTime.Now;
 
-            bool daCoKetQua = await _context.KetQuaKhams.AnyAsync(
-                k => k.MaLichHen == ketQuaKham.MaLichHen
-            );
-
-            if (daCoKetQua)
-            {
-                ModelState.AddModelError(
-                    "MaLichHen",
-                    "Lá»‹ch háº¹n nÃ y Ä‘Ã£ cÃ³ káº¿t quáº£ khÃ¡m."
-                );
-            }
-
-            if (ModelState.IsValid)
-            {
                 _context.KetQuaKhams.Add(ketQuaKham);
+
                 await _context.SaveChangesAsync();
 
+                // Cập nhật trạng thái lịch hẹn bằng Stored Procedure.
+                int maTaiKhoan = GetMaTaiKhoan();
+
+                string trangThaiMoi = "DaKham";
+                string ghiChu =
+                    "Bác sĩ đã hoàn tất khám và lưu kết quả.";
+
+                FormattableString sql = $@"
+                    EXEC dbo.sp_CapNhatTrangThaiLichHen
+                        @MaLichHen = {ketQuaKham.MaLichHen},
+                        @TrangThaiMoi = {trangThaiMoi},
+                        @MaTaiKhoan = {maTaiKhoan},
+                        @GhiChu = {ghiChu}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(sql);
+
+                await transaction.CommitAsync();
+
+                TempData["Success"] =
+                    "Lưu kết quả khám thành công. Lịch hẹn đã chuyển sang Đã khám.";
+
                 return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    await transaction.RollbackAsync();
+                }
+                catch
+                {
+                    // Giao dịch có thể đã được SQL Server rollback.
+                }
+
+                ModelState.AddModelError(
+                    "",
+                    "Lỗi lưu kết quả khám: " +
+                    ex.GetBaseException().Message);
             }
 
             await LoadDropdowns(
                 ketQuaKham.MaBacSi,
-                ketQuaKham.MaLichHen
-            );
+                ketQuaKham.MaLichHen);
 
             return View(ketQuaKham);
         }
 
+        // GET: CHỈNH SỬA KẾT QUẢ KHÁM
         [Authorize(Roles = "QuanTriVien,BacSi")]
         public async Task<IActionResult> Edit(int? id)
         {
@@ -240,20 +381,24 @@ namespace ClinicBook.Controllers
                 ketQua.MaBacSi != await GetMaBacSi())
                 return Forbid();
 
-            await LoadDropdowns(
-                ketQua.MaBacSi,
-                ketQua.MaLichHen
-            );
+            ViewBag.ThongTinLichHen =
+                await GetThongTinLichHen(ketQua.MaLichHen);
+
+            ViewBag.TenBacSi = await _context.BacSis
+                .Where(b => b.MaBacSi == ketQua.MaBacSi)
+                .Select(b => b.MaTaiKhoanNavigation.HoTen)
+                .FirstOrDefaultAsync();
 
             return View(ketQua);
         }
 
+        // POST: CHỈNH SỬA KẾT QUẢ KHÁM
         [HttpPost]
         [Authorize(Roles = "QuanTriVien,BacSi")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(
             int id,
-            [Bind("MaKetQua,MaLichHen,TrieuChung,KetQua,LoiDan,NgayKham,MaBacSi")]
+            [Bind("MaKetQua,TrieuChung,KetQua,LoiDan,NgayKham")]
             KetQuaKham input)
         {
             if (id != input.MaKetQua)
@@ -265,65 +410,47 @@ namespace ClinicBook.Controllers
             if (ketQua == null)
                 return NotFound();
 
-            if (User.IsInRole("BacSi"))
-            {
-                int maBacSi = await GetMaBacSi();
+            if (User.IsInRole("BacSi") &&
+                ketQua.MaBacSi != await GetMaBacSi())
+                return Forbid();
 
-                if (ketQua.MaBacSi != maBacSi)
-                    return Forbid();
-
-                input.MaBacSi = maBacSi;
-            }
-
-            var lichHen = await _context.LichHens
-                .FirstOrDefaultAsync(l =>
-                    l.MaLichHen == input.MaLichHen
-                );
-
-            if (lichHen == null ||
-                lichHen.MaBacSi != input.MaBacSi)
-            {
-                ModelState.AddModelError(
-                    "MaLichHen",
-                    "Lá»‹ch háº¹n khÃ´ng thuá»™c bÃ¡c sÄ© Ä‘Ã£ chá»n."
-                );
-            }
-
-            bool trungLichHen = await _context.KetQuaKhams.AnyAsync(
-                k => k.MaLichHen == input.MaLichHen &&
-                     k.MaKetQua != id
-            );
-
-            if (trungLichHen)
-            {
-                ModelState.AddModelError(
-                    "MaLichHen",
-                    "Lá»‹ch háº¹n nÃ y Ä‘Ã£ cÃ³ káº¿t quáº£ khÃ¡m khÃ¡c."
-                );
-            }
+            ModelState.Remove(nameof(KetQuaKham.MaBacSi));
+            ModelState.Remove(nameof(KetQuaKham.MaLichHen));
+            ModelState.Remove(nameof(KetQuaKham.MaBacSiNavigation));
+            ModelState.Remove(nameof(KetQuaKham.MaLichHenNavigation));
 
             if (ModelState.IsValid)
             {
-                ketQua.MaLichHen = input.MaLichHen;
-                ketQua.MaBacSi = input.MaBacSi;
                 ketQua.TrieuChung = input.TrieuChung;
                 ketQua.KetQua = input.KetQua;
                 ketQua.LoiDan = input.LoiDan;
-                ketQua.NgayKham = input.NgayKham;
+
+                if (input.NgayKham != default)
+                    ketQua.NgayKham = input.NgayKham;
 
                 await _context.SaveChangesAsync();
+
+                TempData["Success"] =
+                    "Cập nhật kết quả khám thành công.";
 
                 return RedirectToAction(nameof(Index));
             }
 
-            await LoadDropdowns(
-                input.MaBacSi,
-                input.MaLichHen
-            );
+            ViewBag.ThongTinLichHen =
+                await GetThongTinLichHen(ketQua.MaLichHen);
+
+            ViewBag.TenBacSi = await _context.BacSis
+                .Where(b => b.MaBacSi == ketQua.MaBacSi)
+                .Select(b => b.MaTaiKhoanNavigation.HoTen)
+                .FirstOrDefaultAsync();
+
+            input.MaLichHen = ketQua.MaLichHen;
+            input.MaBacSi = ketQua.MaBacSi;
 
             return View(input);
         }
 
+        // GET: XÓA KẾT QUẢ KHÁM
         [Authorize(Roles = "QuanTriVien,BacSi")]
         public async Task<IActionResult> Delete(int? id)
         {
@@ -332,6 +459,7 @@ namespace ClinicBook.Controllers
 
             var ketQua = await _context.KetQuaKhams
                 .Include(k => k.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .Include(k => k.MaLichHenNavigation)
                 .FirstOrDefaultAsync(k => k.MaKetQua == id);
 
@@ -345,6 +473,7 @@ namespace ClinicBook.Controllers
             return View(ketQua);
         }
 
+        // POST: XÓA KẾT QUẢ KHÁM
         [HttpPost, ActionName("Delete")]
         [Authorize(Roles = "QuanTriVien,BacSi")]
         [ValidateAntiForgeryToken]
@@ -361,7 +490,10 @@ namespace ClinicBook.Controllers
                 return Forbid();
 
             _context.KetQuaKhams.Remove(ketQua);
+
             await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Đã xóa kết quả khám.";
 
             return RedirectToAction(nameof(Index));
         }

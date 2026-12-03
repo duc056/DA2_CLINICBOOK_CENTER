@@ -1,10 +1,17 @@
-﻿using System.Security.Claims;
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ClinicBook.Controllers
 {
@@ -12,24 +19,60 @@ namespace ClinicBook.Controllers
     public class LichHenController : Controller
     {
         private readonly ClinicBookContext _context;
+        private readonly ILogger<LichHenController> _logger;
+        private readonly IWebHostEnvironment _env;
 
-        public LichHenController(ClinicBookContext context)
+        public LichHenController(
+            ClinicBookContext context,
+            ILogger<LichHenController> logger,
+            IWebHostEnvironment env)
         {
             _context = context;
+            _logger = logger;
+            _env = env;
+        }
+
+        private bool TryGetMaTaiKhoan(out int maTaiKhoan)
+        {
+            return int.TryParse(
+                User.FindFirstValue(ClaimTypes.NameIdentifier),
+                out maTaiKhoan);
         }
 
         private int GetMaTaiKhoan()
         {
-            return int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (!TryGetMaTaiKhoan(out int maTaiKhoan))
+            {
+                throw new UnauthorizedAccessException(
+                    "Không xác định được tài khoản đăng nhập.");
+            }
+
+            return maTaiKhoan;
+        }
+
+        private string LayThongBaoLoi(Exception ex, string thongBaoMacDinh)
+        {
+            _logger.LogError(ex, "Lỗi xử lý lịch hẹn.");
+
+            if (_env.IsDevelopment())
+            {
+                return thongBaoMacDinh + " Chi tiết: " +
+                       ex.GetBaseException().Message;
+            }
+
+            return thongBaoMacDinh;
         }
 
         private async Task<bool> CoQuyenXem(LichHen lichHen)
         {
             if (User.IsInRole("QuanTriVien") ||
                 User.IsInRole("NhanVienTiepNhan"))
+            {
                 return true;
+            }
 
-            int maTaiKhoan = GetMaTaiKhoan();
+            if (!TryGetMaTaiKhoan(out int maTaiKhoan))
+                return false;
 
             if (User.IsInRole("BenhNhan"))
             {
@@ -48,12 +91,24 @@ namespace ClinicBook.Controllers
             return false;
         }
 
-        // =========================
-        // DANH SACH LICH HEN
-        // =========================
-        public async Task<IActionResult> Index()
+        // =====================================================
+        // DANH SACH - TIM KIEM - LOC - PHAN TRANG
+        // =====================================================
+
+        [HttpGet]
+        public async Task<IActionResult> Index(
+            string? tuKhoa,
+            DateTime? tuNgay,
+            DateTime? denNgay,
+            int? maBacSi,
+            int? maChuyenKhoa,
+            string? trangThai,
+            int page = 1)
         {
+            const int pageSize = 10;
+
             var query = _context.LichHens
+                .AsNoTracking()
                 .Include(l => l.MaBacSiNavigation)
                     .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .Include(l => l.MaBenhNhanNavigation)
@@ -61,29 +116,35 @@ namespace ClinicBook.Controllers
                 .Include(l => l.MaPhongKhamNavigation)
                 .AsQueryable();
 
+            // Bệnh nhân chỉ xem lịch của mình.
             if (User.IsInRole("BenhNhan"))
             {
                 int maTaiKhoan = GetMaTaiKhoan();
 
                 var benhNhan = await _context.BenhNhans
-                    .FirstOrDefaultAsync(b => b.MaTaiKhoan == maTaiKhoan);
+                    .FirstOrDefaultAsync(
+                        b => b.MaTaiKhoan == maTaiKhoan);
 
                 if (benhNhan == null)
-                    return View(new List<LichHen>());
-
-                query = query.Where(l => l.MaBenhNhan == benhNhan.MaBenhNhan);
+                    query = query.Where(l => false);
+                else
+                    query = query.Where(
+                        l => l.MaBenhNhan == benhNhan.MaBenhNhan);
             }
+            // Bác sĩ chỉ xem lịch của mình.
             else if (User.IsInRole("BacSi"))
             {
                 int maTaiKhoan = GetMaTaiKhoan();
 
                 var bacSi = await _context.BacSis
-                    .FirstOrDefaultAsync(b => b.MaTaiKhoan == maTaiKhoan);
+                    .FirstOrDefaultAsync(
+                        b => b.MaTaiKhoan == maTaiKhoan);
 
                 if (bacSi == null)
-                    return View(new List<LichHen>());
-
-                query = query.Where(l => l.MaBacSi == bacSi.MaBacSi);
+                    query = query.Where(l => false);
+                else
+                    query = query.Where(
+                        l => l.MaBacSi == bacSi.MaBacSi);
             }
             else if (!User.IsInRole("QuanTriVien") &&
                      !User.IsInRole("NhanVienTiepNhan"))
@@ -91,17 +152,204 @@ namespace ClinicBook.Controllers
                 return Forbid();
             }
 
-            return View(await query
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                tuKhoa = tuKhoa.Trim();
+
+                query = query.Where(l =>
+                    l.MaBenhNhanNavigation.MaTaiKhoanNavigation.HoTen.Contains(tuKhoa) ||
+                    l.MaBacSiNavigation.MaTaiKhoanNavigation.HoTen.Contains(tuKhoa) ||
+                    (l.LyDoKham != null &&
+                     l.LyDoKham.Contains(tuKhoa)) ||
+                    (l.MaBenhNhanNavigation.MaTaiKhoanNavigation.SoDienThoai != null &&
+                     l.MaBenhNhanNavigation.MaTaiKhoanNavigation.SoDienThoai.Contains(tuKhoa)));
+            }
+
+            if (tuNgay.HasValue)
+            {
+                query = query.Where(
+                    l => l.ThoiGianBatDau >= tuNgay.Value.Date);
+            }
+
+            if (denNgay.HasValue)
+            {
+                DateTime ngaySauDenNgay =
+                    denNgay.Value.Date.AddDays(1);
+
+                query = query.Where(
+                    l => l.ThoiGianBatDau < ngaySauDenNgay);
+            }
+
+            if (maBacSi.HasValue)
+            {
+                query = query.Where(
+                    l => l.MaBacSi == maBacSi.Value);
+            }
+
+            if (maChuyenKhoa.HasValue)
+            {
+                query = query.Where(l =>
+                    l.MaBacSiNavigation.BacSiChuyenKhoas.Any(
+                        ck => ck.MaChuyenKhoa == maChuyenKhoa.Value));
+            }
+
+            if (!string.IsNullOrWhiteSpace(trangThai))
+            {
+                query = query.Where(
+                    l => l.TrangThai == trangThai);
+            }
+
+            int tongSoLichHen = await query.CountAsync();
+
+            int tongSoTrang = (int)Math.Ceiling(
+                tongSoLichHen / (double)pageSize);
+
+            page = tongSoTrang > 0
+                ? Math.Clamp(page, 1, tongSoTrang)
+                : 1;
+
+            var danhSach = await query
                 .OrderByDescending(l => l.ThoiGianBatDau)
-                .ToListAsync());
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            ViewBag.TuKhoa = tuKhoa;
+            ViewBag.TuNgay = tuNgay?.ToString("yyyy-MM-dd");
+            ViewBag.DenNgay = denNgay?.ToString("yyyy-MM-dd");
+            ViewBag.MaBacSi = maBacSi;
+            ViewBag.MaChuyenKhoa = maChuyenKhoa;
+            ViewBag.TrangThai = trangThai;
+            ViewBag.TrangHienTai = page;
+            ViewBag.TongSoTrang = tongSoTrang;
+            ViewBag.TongSoLichHen = tongSoLichHen;
+
+            ViewBag.DanhSachBacSi = new SelectList(
+                await _context.BacSis
+                    .Include(b => b.MaTaiKhoanNavigation)
+                    .OrderBy(b => b.MaTaiKhoanNavigation.HoTen)
+                    .Select(b => new
+                    {
+                        b.MaBacSi,
+                        TenBacSi = b.MaTaiKhoanNavigation.HoTen
+                    })
+                    .ToListAsync(),
+                "MaBacSi",
+                "TenBacSi",
+                maBacSi);
+
+            ViewBag.DanhSachChuyenKhoa = new SelectList(
+                await _context.ChuyenKhoas
+                    .OrderBy(c => c.TenChuyenKhoa)
+                    .ToListAsync(),
+                "MaChuyenKhoa",
+                "TenChuyenKhoa",
+                maChuyenKhoa);
+
+            return View(danhSach);
         }
 
+        // =====================================================
+        // CAP NHAT TRANG THAI - STORED PROCEDURE
+        // =====================================================
+
+        [HttpPost]
+        [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CapNhatTrangThaiAjax(
+            int id,
+            string trangThaiMoi,
+            string? ghiChu)
+        {
+            if (string.IsNullOrWhiteSpace(trangThaiMoi))
+            {
+                return BadRequest(new
+                {
+                    thanhCong = false,
+                    thongBao = "Vui lòng chọn trạng thái."
+                });
+            }
+
+            var lichHen = await _context.LichHens
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.MaLichHen == id);
+
+            if (lichHen == null)
+            {
+                return NotFound(new
+                {
+                    thanhCong = false,
+                    thongBao = "Không tìm thấy lịch hẹn."
+                });
+            }
+
+            bool chuyenTrangThaiHopLe =
+                (lichHen.TrangThai == "ChoXacNhan" &&
+                    (trangThaiMoi == "DaXacNhan" ||
+                     trangThaiMoi == "DaHuy"))
+                ||
+                (lichHen.TrangThai == "DaXacNhan" &&
+                    (trangThaiMoi == "DaKham" ||
+                     trangThaiMoi == "DaHuy"));
+
+            if (!chuyenTrangThaiHopLe)
+            {
+                return BadRequest(new
+                {
+                    thanhCong = false,
+                    thongBao = "Không thể chuyển từ trạng thái hiện tại sang trạng thái đã chọn."
+                });
+            }
+
+            if (ghiChu?.Length > 500)
+            {
+                return BadRequest(new
+                {
+                    thanhCong = false,
+                    thongBao = "Ghi chú không được vượt quá 500 ký tự."
+                });
+            }
+
+            try
+            {
+                int maTaiKhoan = GetMaTaiKhoan();
+
+                FormattableString sql =
+                    $"EXEC dbo.sp_CapNhatTrangThaiLichHen @MaLichHen={id}, @TrangThaiMoi={trangThaiMoi}, @MaTaiKhoan={maTaiKhoan}, @GhiChu={ghiChu}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(sql);
+
+                return Json(new
+                {
+                    thanhCong = true,
+                    thongBao = "Cập nhật trạng thái thành công.",
+                    trangThaiMoi
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new
+                {
+                    thanhCong = false,
+                    thongBao = LayThongBaoLoi(
+                        ex,
+                        "Không thể cập nhật trạng thái lịch hẹn.")
+                });
+            }
+        }
+
+        // =====================================================
+        // CHI TIET
+        // =====================================================
+
+        [HttpGet]
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null)
                 return NotFound();
 
             var lichHen = await _context.LichHens
+                .AsNoTracking()
                 .Include(l => l.MaBacSiNavigation)
                     .ThenInclude(b => b.MaTaiKhoanNavigation)
                 .Include(l => l.MaBenhNhanNavigation)
@@ -118,16 +366,19 @@ namespace ClinicBook.Controllers
             return View(lichHen);
         }
 
-        // =========================
+        // =====================================================
         // BENH NHAN TU DAT LICH
-        // =========================
+        // =====================================================
+
         [Authorize(Roles = "BenhNhan")]
+        [HttpGet]
         public async Task<IActionResult> DatLich()
         {
             await LoadBacSiDatLich();
             return View();
         }
 
+        // Lấy khung giờ trực tiếp từ sp_SinhKhungGioTrong.
         [HttpGet]
         [Authorize(Roles = "BenhNhan")]
         public async Task<IActionResult> GetKhungGioTrong(
@@ -137,23 +388,41 @@ namespace ClinicBook.Controllers
             if (ngay.Date < DateTime.Today)
                 return Json(new List<object>());
 
-            var bacSi = await _context.BacSis
-                .FirstOrDefaultAsync(b =>
-                    b.MaBacSi == maBacSi &&
-                    b.TrangThai);
+            bool bacSiHopLe = await _context.BacSis.AnyAsync(
+                b => b.MaBacSi == maBacSi && b.TrangThai);
 
-            if (bacSi == null)
+            if (!bacSiHopLe)
                 return Json(new List<object>());
 
-            var khungGio = await LayKhungGioTrong(maBacSi, ngay.Date);
-
-            return Json(khungGio.Select(k => new
+            try
             {
-                start = k.BatDau.ToString("yyyy-MM-ddTHH:mm:ss"),
-                end = k.KetThuc.ToString("yyyy-MM-ddTHH:mm:ss"),
-                label = k.BatDau.ToString("HH:mm") + " - " +
-                        k.KetThuc.ToString("HH:mm")
-            }));
+                var khungGio = await LayKhungGioTrong(
+                    maBacSi,
+                    ngay.Date);
+
+                return Json(khungGio.Select(k => new
+                {
+                    start = k.BatDau.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    end = k.KetThuc.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    label = k.BatDau.ToString("HH:mm") +
+                            " - " +
+                            k.KetThuc.ToString("HH:mm")
+                }));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Lỗi lấy khung giờ trống của bác sĩ {MaBacSi}, ngày {Ngay}.",
+                    maBacSi,
+                    ngay);
+
+                return StatusCode(500, new
+                {
+                    thanhCong = false,
+                    thongBao = "Không thể tải khung giờ trống."
+                });
+            }
         }
 
         [HttpPost]
@@ -168,96 +437,99 @@ namespace ClinicBook.Controllers
             int maTaiKhoan = GetMaTaiKhoan();
 
             var benhNhan = await _context.BenhNhans
-                .FirstOrDefaultAsync(b => b.MaTaiKhoan == maTaiKhoan);
+                .FirstOrDefaultAsync(
+                    b => b.MaTaiKhoan == maTaiKhoan);
 
             if (benhNhan == null)
             {
                 TempData["ErrorMessage"] =
-                    "TÃ i khoáº£n chÆ°a cÃ³ há»“ sÆ¡ bá»‡nh nhÃ¢n. Vui lÃ²ng liÃªn há»‡ nhÃ¢n viÃªn tiáº¿p nháº­n.";
+                    "Tài khoản chưa có hồ sơ bệnh nhân. Vui lòng liên hệ nhân viên tiếp nhận.";
+
                 return RedirectToAction(nameof(DatLich));
             }
 
             var bacSi = await _context.BacSis
-                .FirstOrDefaultAsync(b =>
-                    b.MaBacSi == maBacSi &&
-                    b.TrangThai);
+                .FirstOrDefaultAsync(
+                    b => b.MaBacSi == maBacSi && b.TrangThai);
 
             if (bacSi == null)
             {
-                TempData["ErrorMessage"] = "BÃ¡c sÄ© khÃ´ng tá»“n táº¡i hoáº·c Ä‘ang ngá»«ng hoáº¡t Ä‘á»™ng.";
+                TempData["ErrorMessage"] =
+                    "Bác sĩ không tồn tại hoặc đang ngừng hoạt động.";
+
                 return RedirectToAction(nameof(DatLich));
             }
 
             if (thoiGianBatDau <= DateTime.Now)
             {
-                TempData["ErrorMessage"] = "Vui lÃ²ng chá»n thá»i gian trong tÆ°Æ¡ng lai.";
-                return RedirectToAction(nameof(DatLich));
-            }
-
-            // Kiá»ƒm tra láº¡i khung giá» á»Ÿ mÃ¡y chá»§, khÃ´ng tin dá»¯ liá»‡u tá»« trÃ¬nh duyá»‡t.
-            var khungGio = await LayKhungGioTrong(
-                maBacSi,
-                thoiGianBatDau.Date);
-
-            var khungDuocChon = khungGio.FirstOrDefault(k =>
-                k.BatDau == thoiGianBatDau);
-
-            if (khungDuocChon == null)
-            {
                 TempData["ErrorMessage"] =
-                    "Khung giá» vá»«a chá»n khÃ´ng cÃ²n trá»‘ng. Vui lÃ²ng chá»n giá» khÃ¡c.";
+                    "Vui lòng chọn thời gian trong tương lai.";
+
                 return RedirectToAction(nameof(DatLich));
             }
 
             if (bacSi.MaPhongKham <= 0)
             {
-                TempData["ErrorMessage"] = "BÃ¡c sÄ© chÆ°a Ä‘Æ°á»£c phÃ¢n cÃ´ng phÃ²ng khÃ¡m.";
+                TempData["ErrorMessage"] =
+                    "Bác sĩ chưa được phân công phòng khám.";
+
                 return RedirectToAction(nameof(DatLich));
             }
 
-            var phongKham = await _context.PhongKhams
-                .FirstOrDefaultAsync(p =>
-                    p.MaPhongKham == bacSi.MaPhongKham &&
-                    p.TrangThai);
-
-            if (phongKham == null)
+            if (lyDoKham?.Length > 500 || ghiChu?.Length > 500)
             {
-                TempData["ErrorMessage"] = "PhÃ²ng khÃ¡m cá»§a bÃ¡c sÄ© hiá»‡n khÃ´ng hoáº¡t Ä‘á»™ng.";
+                TempData["ErrorMessage"] =
+                    "Lý do khám và ghi chú không được vượt quá 500 ký tự.";
+
                 return RedirectToAction(nameof(DatLich));
             }
 
-            var lichHen = new LichHen
+            try
             {
-                MaBenhNhan = benhNhan.MaBenhNhan,
-                MaBacSi = bacSi.MaBacSi,
-                MaPhongKham = bacSi.MaPhongKham,
-                ThoiGianBatDau = khungDuocChon.BatDau,
-                ThoiGianKetThuc = khungDuocChon.KetThuc,
-                LyDoKham = lyDoKham?.Trim(),
-                GhiChu = ghiChu?.Trim(),
-                TrangThai = "ChoXacNhan",
-                NgayDat = DateTime.Now,
-                NgayCapNhat = null
-            };
+                // Lấy khung giờ mới nhất từ stored procedure.
+                var khungGio = await LayKhungGioTrong(
+                    maBacSi,
+                    thoiGianBatDau.Date);
 
-            _context.LichHens.Add(lichHen);
+                var khungDuocChon = khungGio.FirstOrDefault(
+                    k => k.BatDau == thoiGianBatDau);
 
-            _context.LichSuLichHens.Add(new LichSuLichHen
+                if (khungDuocChon == null)
+                {
+                    TempData["ErrorMessage"] =
+                        "Khung giờ vừa chọn không còn trống hoặc không hợp lệ. Vui lòng chọn giờ khác.";
+
+                    return RedirectToAction(nameof(DatLich));
+                }
+
+                // Stored procedure tự kiểm tra lại ca làm, ngày nghỉ,
+                // lịch đã đặt và khóa chống đặt trùng trong transaction.
+                FormattableString sql = $@"
+                    EXEC dbo.sp_DatLichKham
+                        @MaBenhNhan={benhNhan.MaBenhNhan},
+                        @MaBacSi={bacSi.MaBacSi},
+                        @MaPhongKham={bacSi.MaPhongKham},
+                        @ThoiGianBatDau={khungDuocChon.BatDau},
+                        @ThoiGianKetThuc={khungDuocChon.KetThuc},
+                        @LyDoKham={lyDoKham},
+                        @GhiChu={ghiChu},
+                        @MaTaiKhoan={maTaiKhoan}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(sql);
+
+                TempData["SuccessMessage"] =
+                    "Đặt lịch khám thành công. Vui lòng chờ xác nhận.";
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
             {
-                MaLichHenNavigation = lichHen,
-                TrangThaiCu = null,
-                TrangThaiMoi = "ChoXacNhan",
-                MaTaiKhoan = maTaiKhoan,
-                ThoiGianThayDoi = DateTime.Now,
-                GhiChu = "Bá»‡nh nhÃ¢n tá»± Ä‘áº·t lá»‹ch khÃ¡m"
-            });
+                TempData["ErrorMessage"] = LayThongBaoLoi(
+                    ex,
+                    "Không thể đặt lịch. Khung giờ có thể vừa được người khác đặt hoặc không còn hợp lệ.");
 
-            await _context.SaveChangesAsync();
-
-            TempData["SuccessMessage"] =
-                "Äáº·t lá»‹ch khÃ¡m thÃ nh cÃ´ng. Vui lÃ²ng chá» xÃ¡c nháº­n.";
-
-            return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(DatLich));
+            }
         }
 
         private async Task LoadBacSiDatLich()
@@ -272,13 +544,16 @@ namespace ClinicBook.Controllers
             {
                 Value = b.MaBacSi.ToString(),
                 Text = "BS. " + b.MaTaiKhoanNavigation.HoTen +
-                       (string.IsNullOrWhiteSpace(b.HocVi) ? "" : " - " + b.HocVi)
+                       (string.IsNullOrWhiteSpace(b.HocVi)
+                           ? ""
+                           : " - " + b.HocVi)
             }).ToList();
         }
 
-        // =========================
-        // SINH KHUNG GIO TRONG
-        // =========================
+        // =====================================================
+        // LAY KHUNG GIO TU STORED PROCEDURE
+        // =====================================================
+
         private class KhungGio
         {
             public DateTime BatDau { get; set; }
@@ -291,98 +566,64 @@ namespace ClinicBook.Controllers
         {
             var ketQua = new List<KhungGio>();
 
-            // .NET: Monday = 1, Tuesday = 2, ..., Sunday = 7.
-            int thu = ngay.DayOfWeek == DayOfWeek.Sunday
-                ? 7
-                : (int)ngay.DayOfWeek;
+            var connection = _context.Database.GetDbConnection();
 
-            var caLamViecs = await _context.CaLamViecs
-                .Where(c =>
-                    c.MaBacSi == maBacSi &&
-                    c.ThuTrongTuan == thu &&
-                    c.TrangThai)
-                .OrderBy(c => c.GioBatDau)
-                .ToListAsync();
+            bool canDongKetNoi =
+                connection.State != ConnectionState.Open;
 
-            if (!caLamViecs.Any())
-                return ketQua;
-
-            DateOnly ngayDateOnly = DateOnly.FromDateTime(ngay);
-
-            var ngayNghis = await _context.NgayNghis
-                .Where(n =>
-                    n.MaBacSi == maBacSi &&
-                    n.NgayNghi1 == ngayDateOnly)
-                .ToListAsync();
-
-            // Láº¥y cÃ¡c lá»‹ch Ä‘Ã£ tá»“n táº¡i trong ngÃ y.
-            var lichHenTrongNgay = await _context.LichHens
-                .Where(l =>
-                    l.MaBacSi == maBacSi &&
-                    l.ThoiGianBatDau < ngay.Date.AddDays(1) &&
-                    l.ThoiGianKetThuc > ngay.Date)
-                .ToListAsync();
-
-            // Nhá»¯ng tráº¡ng thÃ¡i há»§y/tá»« chá»‘i khÃ´ng chiáº¿m khung giá».
-            var trangThaiKhongChiemCho = new[]
+            try
             {
-                "DaHuy", "DaTuChoi", "TuChoi", "Huy"
-            };
+                if (canDongKetNoi)
+                    await connection.OpenAsync();
 
-            lichHenTrongNgay = lichHenTrongNgay
-                .Where(l => !trangThaiKhongChiemCho.Contains(
-                    l.TrangThai,
-                    StringComparer.OrdinalIgnoreCase))
-                .ToList();
+                await using var command = connection.CreateCommand();
 
-            foreach (var ca in caLamViecs)
-            {
-                if (ca.ThoiLuongKham <= 0 ||
-                    ca.GioKetThuc <= ca.GioBatDau)
-                    continue;
+                command.CommandText = "dbo.sp_SinhKhungGioTrong";
+                command.CommandType = CommandType.StoredProcedure;
 
-                DateTime gioBatDauCa = ngay.Date.Add(ca.GioBatDau.ToTimeSpan());
-                DateTime gioKetThucCa = ngay.Date.Add(ca.GioKetThuc.ToTimeSpan());
+                var parameterBacSi = command.CreateParameter();
+                parameterBacSi.ParameterName = "@MaBacSi";
+                parameterBacSi.DbType = DbType.Int32;
+                parameterBacSi.Value = maBacSi;
+                command.Parameters.Add(parameterBacSi);
 
-                DateTime gioHienTai = gioBatDauCa;
+                var parameterNgay = command.CreateParameter();
+                parameterNgay.ParameterName = "@Ngay";
+                parameterNgay.DbType = DbType.Date;
+                parameterNgay.Value = ngay.Date;
+                command.Parameters.Add(parameterNgay);
 
-                while (gioHienTai.AddMinutes(ca.ThoiLuongKham) <= gioKetThucCa)
+                await using var reader =
+                    await command.ExecuteReaderAsync();
+
+                int ordinalBatDau =
+                    reader.GetOrdinal("ThoiGianBatDau");
+
+                int ordinalKetThuc =
+                    reader.GetOrdinal("ThoiGianKetThuc");
+
+                while (await reader.ReadAsync())
                 {
-                    DateTime gioKetThuc = gioHienTai.AddMinutes(ca.ThoiLuongKham);
+                    DateTime batDau =
+                        reader.GetDateTime(ordinalBatDau);
 
-                    bool biNghi = ngayNghis.Any(n =>
-                    {
-                        // KhÃ´ng cÃ³ giá» báº¯t Ä‘áº§u/káº¿t thÃºc: nghá»‰ cáº£ ngÃ y.
-                        if (!n.GioBatDau.HasValue || !n.GioKetThuc.HasValue)
-                            return true;
+                    DateTime ketThuc =
+                        reader.GetDateTime(ordinalKetThuc);
 
-                        DateTime nghiBatDau = ngay.Date.Add(
-                            n.GioBatDau.Value.ToTimeSpan());
-
-                        DateTime nghiKetThuc = ngay.Date.Add(
-                            n.GioKetThuc.Value.ToTimeSpan());
-
-                        return gioHienTai < nghiKetThuc &&
-                               gioKetThuc > nghiBatDau;
-                    });
-
-                    bool biTrungLich = lichHenTrongNgay.Any(l =>
-                        gioHienTai < l.ThoiGianKetThuc &&
-                        gioKetThuc > l.ThoiGianBatDau);
-
-                    if (!biNghi &&
-                        !biTrungLich &&
-                        gioHienTai > DateTime.Now)
+                    if (batDau > DateTime.Now)
                     {
                         ketQua.Add(new KhungGio
                         {
-                            BatDau = gioHienTai,
-                            KetThuc = gioKetThuc
+                            BatDau = batDau,
+                            KetThuc = ketThuc
                         });
                     }
-
-                    gioHienTai = gioKetThuc;
                 }
+            }
+            finally
+            {
+                if (canDongKetNoi)
+                    await connection.CloseAsync();
             }
 
             return ketQua
@@ -390,10 +631,12 @@ namespace ClinicBook.Controllers
                 .ToList();
         }
 
-        // =========================
+        // =====================================================
         // NHAN VIEN / QUAN TRI TAO LICH
-        // =========================
+        // =====================================================
+
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
+        [HttpGet]
         public IActionResult Create()
         {
             LoadDropdowns();
@@ -420,59 +663,109 @@ namespace ClinicBook.Controllers
             ModelState.Remove(nameof(LichHen.MaBenhNhanNavigation));
             ModelState.Remove(nameof(LichHen.MaPhongKhamNavigation));
 
-            lichHen.TrangThai = "ChoXacNhan";
-            lichHen.NgayDat = DateTime.Now;
-            lichHen.NgayCapNhat = null;
-
             if (lichHen.ThoiGianBatDau <= DateTime.Now)
+            {
                 ModelState.AddModelError(
                     nameof(LichHen.ThoiGianBatDau),
-                    "Thá»i gian báº¯t Ä‘áº§u pháº£i á»Ÿ tÆ°Æ¡ng lai.");
+                    "Thời gian bắt đầu phải ở tương lai.");
+            }
 
             if (lichHen.ThoiGianKetThuc <= lichHen.ThoiGianBatDau)
+            {
                 ModelState.AddModelError(
                     nameof(LichHen.ThoiGianKetThuc),
-                    "Thá»i gian káº¿t thÃºc pháº£i sau thá»i gian báº¯t Ä‘áº§u.");
+                    "Thời gian kết thúc phải sau thời gian bắt đầu.");
+            }
+
+            if (lyDoKhamQuaDai(lichHen.LyDoKham))
+            {
+                ModelState.AddModelError(
+                    nameof(LichHen.LyDoKham),
+                    "Lý do khám không được vượt quá 500 ký tự.");
+            }
+
+            if (lyDoKhamQuaDai(lichHen.GhiChu))
+            {
+                ModelState.AddModelError(
+                    nameof(LichHen.GhiChu),
+                    "Ghi chú không được vượt quá 500 ký tự.");
+            }
 
             if (ModelState.IsValid)
             {
-                _context.LichHens.Add(lichHen);
-
-                _context.LichSuLichHens.Add(new LichSuLichHen
+                try
                 {
-                    MaLichHenNavigation = lichHen,
-                    TrangThaiCu = null,
-                    TrangThaiMoi = lichHen.TrangThai,
-                    MaTaiKhoan = GetMaTaiKhoan(),
-                    ThoiGianThayDoi = DateTime.Now,
-                    GhiChu = "NhÃ¢n viÃªn/quáº£n trá»‹ viÃªn táº¡o lá»‹ch háº¹n"
-                });
+                    int maTaiKhoan = GetMaTaiKhoan();
 
-                await _context.SaveChangesAsync();
+                    FormattableString sql = $@"
+                        EXEC dbo.sp_DatLichKham
+                            @MaBenhNhan={lichHen.MaBenhNhan},
+                            @MaBacSi={lichHen.MaBacSi},
+                            @MaPhongKham={lichHen.MaPhongKham},
+                            @ThoiGianBatDau={lichHen.ThoiGianBatDau},
+                            @ThoiGianKetThuc={lichHen.ThoiGianKetThuc},
+                            @LyDoKham={lichHen.LyDoKham},
+                            @GhiChu={lichHen.GhiChu},
+                            @MaTaiKhoan={maTaiKhoan}";
 
-                TempData["SuccessMessage"] = "Táº¡o lá»‹ch háº¹n thÃ nh cÃ´ng.";
-                return RedirectToAction(nameof(Index));
+                    await _context.Database.ExecuteSqlInterpolatedAsync(sql);
+
+                    TempData["SuccessMessage"] =
+                        "Tạo lịch hẹn thành công.";
+
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (Exception ex)
+                {
+                    ModelState.AddModelError(
+                        string.Empty,
+                        LayThongBaoLoi(
+                            ex,
+                            "Không thể tạo lịch hẹn. Vui lòng kiểm tra bệnh nhân, bác sĩ, ca làm việc, ngày nghỉ và khung giờ."));
+                }
             }
 
             LoadDropdowns(lichHen);
             return View(lichHen);
         }
 
-        // =========================
-        // SUA LICH
-        // =========================
+        private static bool lyDoKhamQuaDai(string? noiDung)
+        {
+            return noiDung != null && noiDung.Length > 500;
+        }
+
+        // =====================================================
+        // SUA LICH - CHI SUA LY DO VA GHI CHU
+        // KHONG CHO SUA TRANG THAI HOAC KHUNG GIO
+        // =====================================================
+
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
+        [HttpGet]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null)
                 return NotFound();
 
-            var lichHen = await _context.LichHens.FindAsync(id);
+            var lichHen = await _context.LichHens
+                .Include(l => l.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Include(l => l.MaBenhNhanNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Include(l => l.MaPhongKhamNavigation)
+                .FirstOrDefaultAsync(l => l.MaLichHen == id);
 
             if (lichHen == null)
                 return NotFound();
 
-            LoadDropdowns(lichHen);
+            if (lichHen.TrangThai == "DaHuy" ||
+                lichHen.TrangThai == "DaKham")
+            {
+                TempData["ErrorMessage"] =
+                    "Không thể chỉnh sửa lịch đã hủy hoặc đã khám.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
             return View(lichHen);
         }
 
@@ -480,73 +773,76 @@ namespace ClinicBook.Controllers
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(
-            int id,
-            [Bind("MaLichHen,MaBenhNhan,MaBacSi,MaPhongKham,ThoiGianBatDau,ThoiGianKetThuc,LyDoKham,TrangThai,GhiChu")]
-            LichHen lichHen)
+            [FromForm(Name = "MaLichHen")] int id,
+            string? lyDoKham,
+            string? ghiChu)
         {
-            if (id != lichHen.MaLichHen)
+            var lichHen = await _context.LichHens
+                .FirstOrDefaultAsync(l => l.MaLichHen == id);
+
+            if (lichHen == null)
                 return NotFound();
 
-            ModelState.Remove(nameof(LichHen.MaBacSiNavigation));
-            ModelState.Remove(nameof(LichHen.MaBenhNhanNavigation));
-            ModelState.Remove(nameof(LichHen.MaPhongKhamNavigation));
-
-            if (lichHen.ThoiGianKetThuc <= lichHen.ThoiGianBatDau)
-                ModelState.AddModelError(
-                    nameof(LichHen.ThoiGianKetThuc),
-                    "Thá»i gian káº¿t thÃºc pháº£i sau thá»i gian báº¯t Ä‘áº§u.");
-
-            var lichHenCu = await _context.LichHens.FindAsync(id);
-
-            if (lichHenCu == null)
-                return NotFound();
-
-            if (ModelState.IsValid)
+            if (lichHen.TrangThai == "DaHuy" ||
+                lichHen.TrangThai == "DaKham")
             {
-                string trangThaiCu = lichHenCu.TrangThai;
-                string trangThaiMoi = lichHen.TrangThai;
+                TempData["ErrorMessage"] =
+                    "Không thể chỉnh sửa lịch đã hủy hoặc đã khám.";
 
-                lichHenCu.MaBenhNhan = lichHen.MaBenhNhan;
-                lichHenCu.MaBacSi = lichHen.MaBacSi;
-                lichHenCu.MaPhongKham = lichHen.MaPhongKham;
-                lichHenCu.ThoiGianBatDau = lichHen.ThoiGianBatDau;
-                lichHenCu.ThoiGianKetThuc = lichHen.ThoiGianKetThuc;
-                lichHenCu.LyDoKham = lichHen.LyDoKham;
-                lichHenCu.GhiChu = lichHen.GhiChu;
-                lichHenCu.NgayCapNhat = DateTime.Now;
-
-                if (!string.Equals(
-                    trangThaiCu,
-                    trangThaiMoi,
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    lichHenCu.TrangThai = trangThaiMoi;
-
-                    _context.LichSuLichHens.Add(new LichSuLichHen
-                    {
-                        MaLichHen = lichHenCu.MaLichHen,
-                        TrangThaiCu = trangThaiCu,
-                        TrangThaiMoi = trangThaiMoi,
-                        MaTaiKhoan = GetMaTaiKhoan(),
-                        ThoiGianThayDoi = DateTime.Now,
-                        GhiChu = "Thay Ä‘á»•i tráº¡ng thÃ¡i lá»‹ch háº¹n"
-                    });
-                }
-
-                await _context.SaveChangesAsync();
-
-                TempData["SuccessMessage"] = "Cáº­p nháº­t lá»‹ch háº¹n thÃ nh cÃ´ng.";
                 return RedirectToAction(nameof(Index));
             }
 
-            LoadDropdowns(lichHen);
-            return View(lichHen);
+            if (lyDoKham != null && lyDoKham.Length > 500)
+            {
+                ModelState.AddModelError(
+                    nameof(lyDoKham),
+                    "Lý do khám không được vượt quá 500 ký tự.");
+            }
+
+            if (ghiChu != null && ghiChu.Length > 500)
+            {
+                ModelState.AddModelError(
+                    nameof(ghiChu),
+                    "Ghi chú không được vượt quá 500 ký tự.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                var lichHenView = await _context.LichHens
+                    .Include(l => l.MaBacSiNavigation)
+                        .ThenInclude(b => b.MaTaiKhoanNavigation)
+                    .Include(l => l.MaBenhNhanNavigation)
+                        .ThenInclude(b => b.MaTaiKhoanNavigation)
+                    .Include(l => l.MaPhongKhamNavigation)
+                    .FirstOrDefaultAsync(l => l.MaLichHen == id);
+
+                if (lichHenView == null)
+                    return NotFound();
+
+                lichHenView.LyDoKham = lyDoKham;
+                lichHenView.GhiChu = ghiChu;
+
+                return View(lichHenView);
+            }
+
+            lichHen.LyDoKham = lyDoKham?.Trim();
+            lichHen.GhiChu = ghiChu?.Trim();
+            lichHen.NgayCapNhat = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] =
+                "Cập nhật thông tin lịch hẹn thành công.";
+
+            return RedirectToAction(nameof(Index));
         }
 
-        // =========================
-        // XOA LICH
-        // =========================
+        // =====================================================
+        // HUY LICH - NHAN VIEN / QUAN TRI
+        // =====================================================
+
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
+        [HttpGet]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null)
@@ -563,103 +859,135 @@ namespace ClinicBook.Controllers
             if (lichHen == null)
                 return NotFound();
 
+            if (lichHen.TrangThai == "DaHuy" ||
+                lichHen.TrangThai == "DaKham")
+            {
+                TempData["ErrorMessage"] =
+                    "Lịch đã hủy hoặc đã khám không thể hủy thêm.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
             return View(lichHen);
         }
 
-        [HttpPost, ActionName("Delete")]
+        [HttpPost]
+        [ActionName("Delete")]
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var lichHen = await _context.LichHens.FindAsync(id);
-
-            if (lichHen == null)
-                return NotFound();
-
-            // KhÃ´ng xÃ³a lá»‹ch Ä‘Ã£ cÃ³ lá»‹ch sá»­; chuyá»ƒn tráº¡ng thÃ¡i há»§y Ä‘á»ƒ giá»¯ dáº¥u váº¿t.
-            lichHen.TrangThai = "DaHuy";
-            lichHen.NgayCapNhat = DateTime.Now;
-
-            _context.LichSuLichHens.Add(new LichSuLichHen
-            {
-                MaLichHen = lichHen.MaLichHen,
-                TrangThaiCu = "TrÆ°á»›c khi há»§y",
-                TrangThaiMoi = "DaHuy",
-                MaTaiKhoan = GetMaTaiKhoan(),
-                ThoiGianThayDoi = DateTime.Now,
-                GhiChu = "Há»§y lá»‹ch háº¹n"
-            });
-
-            await _context.SaveChangesAsync();
-
-            TempData["SuccessMessage"] = "ÄÃ£ há»§y lá»‹ch háº¹n.";
-            return RedirectToAction(nameof(Index));
-        }
-
-
-        // BENH NHAN TU HUY LICH HEN
-        [HttpPost]
-        [Authorize(Roles = "BenhNhan")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> HuyLichBenhNhan(int id)
-        {
-            var maTaiKhoan = GetMaTaiKhoan();
-
-            var benhNhan = await _context.BenhNhans
-                .FirstOrDefaultAsync(b => b.MaTaiKhoan == maTaiKhoan);
-
-            if (benhNhan == null)
-                return Forbid();
-
             var lichHen = await _context.LichHens
+                .AsNoTracking()
                 .FirstOrDefaultAsync(l => l.MaLichHen == id);
 
             if (lichHen == null)
                 return NotFound();
 
-            // Chi duoc huy lich cua chinh minh
-            if (lichHen.MaBenhNhan != benhNhan.MaBenhNhan)
-                return Forbid();
-
-            // Chi huy lich dang cho xac nhan
-            if (lichHen.TrangThai != "ChoXacNhan")
+            if (lichHen.TrangThai != "ChoXacNhan" &&
+                lichHen.TrangThai != "DaXacNhan")
             {
                 TempData["ErrorMessage"] =
-                    "Lá»‹ch háº¹n nÃ y khÃ´ng cÃ²n á»Ÿ tráº¡ng thÃ¡i chá» xÃ¡c nháº­n nÃªn khÃ´ng thá»ƒ há»§y.";
+                    "Chỉ có thể hủy lịch đang chờ xác nhận hoặc đã xác nhận.";
+
                 return RedirectToAction(nameof(Index));
             }
 
-            // Khong cho huy lich da qua gio kham
-            if (lichHen.ThoiGianBatDau <= DateTime.Now)
+            try
             {
-                TempData["ErrorMessage"] =
-                    "KhÃ´ng thá»ƒ há»§y lá»‹ch háº¹n Ä‘Ã£ Ä‘áº¿n giá» hoáº·c Ä‘Ã£ qua giá» khÃ¡m.";
-                return RedirectToAction(nameof(Index));
+                int maTaiKhoan = GetMaTaiKhoan();
+
+                string ghiChu =
+                    "Nhân viên/quản trị viên hủy lịch hẹn";
+
+                FormattableString sql =
+                    $"EXEC dbo.sp_CapNhatTrangThaiLichHen @MaLichHen={id}, @TrangThaiMoi={"DaHuy"}, @MaTaiKhoan={maTaiKhoan}, @GhiChu={ghiChu}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(sql);
+
+                TempData["SuccessMessage"] =
+                    "Đã hủy lịch hẹn thành công.";
             }
-
-            var trangThaiCu = lichHen.TrangThai;
-            var thoiGianHuy = DateTime.Now;
-
-            lichHen.TrangThai = "DaHuy";
-            lichHen.NgayCapNhat = thoiGianHuy;
-
-            _context.LichSuLichHens.Add(new LichSuLichHen
+            catch (Exception ex)
             {
-                MaLichHen = lichHen.MaLichHen,
-                TrangThaiCu = trangThaiCu,
-                TrangThaiMoi = "DaHuy",
-                MaTaiKhoan = maTaiKhoan,
-                ThoiGianThayDoi = thoiGianHuy,
-                GhiChu = "Bá»‡nh nhÃ¢n tá»± há»§y lá»‹ch háº¹n"
-            });
-
-            await _context.SaveChangesAsync();
-
-            TempData["SuccessMessage"] =
-                "ÄÃ£ há»§y lá»‹ch háº¹n thÃ nh cÃ´ng. Khung giá» nÃ y hiá»‡n cÃ³ thá»ƒ Ä‘Æ°á»£c Ä‘áº·t láº¡i.";
+                TempData["ErrorMessage"] = LayThongBaoLoi(
+                    ex,
+                    "Không thể hủy lịch hẹn. Vui lòng tải lại trang.");
+            }
 
             return RedirectToAction(nameof(Index));
         }
+
+        // =====================================================
+        // BENH NHAN TU HUY LICH
+        // =====================================================
+
+        [HttpPost]
+        [Authorize(Roles = "BenhNhan")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> HuyLichBenhNhan(int id)
+        {
+            int maTaiKhoan = GetMaTaiKhoan();
+
+            var benhNhan = await _context.BenhNhans
+                .FirstOrDefaultAsync(
+                    b => b.MaTaiKhoan == maTaiKhoan);
+
+            if (benhNhan == null)
+                return Forbid();
+
+            var lichHen = await _context.LichHens
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.MaLichHen == id);
+
+            if (lichHen == null)
+                return NotFound();
+
+            if (lichHen.MaBenhNhan != benhNhan.MaBenhNhan)
+                return Forbid();
+
+            if (lichHen.TrangThai != "ChoXacNhan")
+            {
+                TempData["ErrorMessage"] =
+                    "Chỉ có thể hủy lịch đang chờ xác nhận.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (lichHen.ThoiGianBatDau <= DateTime.Now)
+            {
+                TempData["ErrorMessage"] =
+                    "Không thể hủy lịch đã đến giờ hoặc đã qua giờ khám.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                string ghiChu = "Bệnh nhân tự hủy lịch hẹn";
+
+                FormattableString sql =
+                    $"EXEC dbo.sp_CapNhatTrangThaiLichHen @MaLichHen={id}, @TrangThaiMoi={"DaHuy"}, @MaTaiKhoan={maTaiKhoan}, @GhiChu={ghiChu}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(sql);
+
+                TempData["SuccessMessage"] =
+                    "Đã hủy lịch hẹn thành công. Khung giờ có thể được đặt lại.";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = LayThongBaoLoi(
+                    ex,
+                    "Không thể hủy lịch. Vui lòng tải lại trang.");
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // =====================================================
+        // DROPDOWN
+        // =====================================================
+
         private void LoadDropdowns(LichHen? lichHen = null)
         {
             var benhNhans = _context.BenhNhans
@@ -669,13 +997,18 @@ namespace ClinicBook.Controllers
                 .Select(b => new
                 {
                     b.MaBenhNhan,
-                    TenHienThi = $"{b.MaTaiKhoanNavigation.HoTen} - {b.MaTaiKhoanNavigation.SoDienThoai ?? "ChÆ°a cÃ³ SÄT"}"
+                    TenHienThi =
+                        $"{b.MaTaiKhoanNavigation.HoTen} - " +
+                        $"{b.MaTaiKhoanNavigation.SoDienThoai ?? "Chưa có SĐT"}"
                 })
                 .OrderBy(b => b.TenHienThi)
                 .ToList();
 
             ViewData["MaBenhNhan"] = new SelectList(
-                benhNhans, "MaBenhNhan", "TenHienThi", lichHen?.MaBenhNhan);
+                benhNhans,
+                "MaBenhNhan",
+                "TenHienThi",
+                lichHen?.MaBenhNhan);
 
             var bacSis = _context.BacSis
                 .Include(b => b.MaTaiKhoanNavigation)
@@ -684,17 +1017,27 @@ namespace ClinicBook.Controllers
                 .Select(b => new
                 {
                     b.MaBacSi,
-                    TenHienThi = $"BS. {b.MaTaiKhoanNavigation.HoTen} - {b.HocVi ?? "BÃ¡c sÄ©"} - {b.MaTaiKhoanNavigation.SoDienThoai ?? "ChÆ°a cÃ³ SÄT"}"
+                    TenHienThi =
+                        $"BS. {b.MaTaiKhoanNavigation.HoTen} - " +
+                        $"{b.HocVi ?? "Bác sĩ"} - " +
+                        $"{b.MaTaiKhoanNavigation.SoDienThoai ?? "Chưa có SĐT"}"
                 })
                 .OrderBy(b => b.TenHienThi)
                 .ToList();
 
             ViewData["MaBacSi"] = new SelectList(
-                bacSis, "MaBacSi", "TenHienThi", lichHen?.MaBacSi);
+                bacSis,
+                "MaBacSi",
+                "TenHienThi",
+                lichHen?.MaBacSi);
 
             ViewData["MaPhongKham"] = new SelectList(
-                _context.PhongKhams.AsNoTracking().OrderBy(p => p.TenPhongKham),
-                "MaPhongKham", "TenPhongKham", lichHen?.MaPhongKham);
+                _context.PhongKhams
+                    .AsNoTracking()
+                    .OrderBy(p => p.TenPhongKham),
+                "MaPhongKham",
+                "TenPhongKham",
+                lichHen?.MaPhongKham);
         }
     }
 }

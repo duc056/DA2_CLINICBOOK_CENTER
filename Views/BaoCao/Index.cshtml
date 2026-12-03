@@ -1,0 +1,422 @@
+@{
+    ViewData["Title"] = "Báo cáo thống kê";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Báo cáo thống kê</h2>
+            <p class="text-muted mb-0">Theo dõi tình hình hoạt động và lịch hẹn khám bệnh</p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="tuNgay" class="form-label fw-semibold">Từ ngày</label>
+                    <input type="date" id="tuNgay" class="form-control"
+                           value="@ViewBag.TuNgay" />
+                </div>
+
+                <div class="col-md-4">
+                    <label for="denNgay" class="form-label fw-semibold">Đến ngày</label>
+                    <input type="date" id="denNgay" class="form-control"
+                           value="@ViewBag.DenNgay" />
+                </div>
+
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="button" id="btnThongKe" class="btn btn-primary">
+                        <i class="bi bi-search"></i> Thống kê
+                    </button>
+                    <button type="button" id="btnLamMoi" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-clockwise"></i> Tháng này
+                    </button>
+                </div>
+            </div>
+            <div id="thongBao" class="mt-3" role="alert"></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng lịch hẹn</div>
+                    <div class="fs-2 fw-bold text-primary" id="tongLichHen">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Chờ xác nhận</div>
+                    <div class="fs-2 fw-bold text-warning" id="choXacNhan">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Đã xác nhận</div>
+                    <div class="fs-2 fw-bold text-info" id="daXacNhan">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Đã khám</div>
+                    <div class="fs-2 fw-bold text-success" id="daKham">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Đã hủy</div>
+                    <div class="fs-2 fw-bold text-danger" id="daHuy">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold py-3">
+                    Số lượng lịch hẹn theo ngày
+                </div>
+                <div class="card-body">
+                    <div style="height: 320px;">
+                        <canvas id="bieuDoTheoNgay"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold py-3">
+                    Tỷ lệ lịch hẹn theo trạng thái
+                </div>
+                <div class="card-body">
+                    <div style="height: 320px;">
+                        <canvas id="bieuDoTrangThai"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold py-3">
+                    Thống kê lịch hẹn theo bác sĩ
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 70px;">STT</th>
+                                    <th>Bác sĩ</th>
+                                    <th class="text-end">Số lịch hẹn</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bangBacSi">
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">
+                                        Chưa có dữ liệu
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white fw-bold py-3">
+                    Thống kê lịch hẹn theo chuyên khoa
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 70px;">STT</th>
+                                    <th>Chuyên khoa</th>
+                                    <th class="text-end">Số lịch hẹn</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bangChuyenKhoa">
+                                <tr>
+                                    <td colspan="3" class="text-center text-muted">
+                                        Chưa có dữ liệu
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold py-3">
+            Thống kê lịch hẹn theo tháng
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 100px;">STT</th>
+                            <th>Tháng</th>
+                            <th class="text-end">Số lịch hẹn</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bangThang">
+                        <tr>
+                            <td colspan="3" class="text-center text-muted">
+                                Chưa có dữ liệu
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        let bieuDoNgay = null;
+        let bieuDoTrangThai = null;
+
+        const tenTrangThai = {
+            ChoXacNhan: "Chờ xác nhận",
+            DaXacNhan: "Đã xác nhận",
+            DaKham: "Đã khám",
+            DaHuy: "Đã hủy",
+            DaTuChoi: "Đã từ chối",
+            TuChoi: "Từ chối",
+            Huy: "Hủy"
+        };
+
+        function hienThongBao(noiDung, loai = "danger") {
+            $("#thongBao").html(
+                `<div class="alert alert-${loai} mb-0">${noiDung}</div>`
+            );
+        }
+
+        function xoaThongBao() {
+            $("#thongBao").empty();
+        }
+
+        function hienThiBang(selector, danhSach, tenCot, colspan = 3) {
+            const tbody = $(selector);
+            tbody.empty();
+
+            if (!danhSach || danhSach.length === 0) {
+                tbody.append(`
+                    <tr>
+                        <td colspan="${colspan}" class="text-center text-muted">
+                            Không có dữ liệu trong khoảng thời gian này
+                        </td>
+                    </tr>
+                `);
+                return;
+            }
+
+            danhSach.forEach((item, index) => {
+                const ten = $("<span>").text(item[tenCot] ?? "").html();
+                const soLuong = Number(item.soLuong ?? 0);
+
+                tbody.append(`
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${ten}</td>
+                        <td class="text-end fw-semibold">${soLuong}</td>
+                    </tr>
+                `);
+            });
+        }
+
+        function capNhatBieuDoTheoNgay(danhSach) {
+            const labels = (danhSach || []).map(x => x.ngay);
+            const values = (danhSach || []).map(x => x.soLuong);
+
+            if (bieuDoNgay) {
+                bieuDoNgay.destroy();
+            }
+
+            bieuDoNgay = new Chart(
+                document.getElementById("bieuDoTheoNgay"),
+                {
+                    type: "bar",
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: "Số lịch hẹn",
+                            data: values,
+                            borderWidth: 1,
+                            borderRadius: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    precision: 0
+                                }
+                            }
+                        }
+                    }
+                }
+            );
+        }
+
+        function capNhatBieuDoTrangThai(danhSach) {
+            const labels = (danhSach || []).map(x =>
+                tenTrangThai[x.trangThai] || x.trangThai || "Không xác định"
+            );
+
+            const values = (danhSach || []).map(x => x.soLuong);
+
+            if (bieuDoTrangThai) {
+                bieuDoTrangThai.destroy();
+            }
+
+            bieuDoTrangThai = new Chart(
+                document.getElementById("bieuDoTrangThai"),
+                {
+                    type: "doughnut",
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: values,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom"
+                            }
+                        }
+                    }
+                }
+            );
+        }
+
+        function capNhatSoLieu(data) {
+            $("#tongLichHen").text(data.tongLichHen ?? 0);
+            $("#choXacNhan").text(data.choXacNhan ?? 0);
+            $("#daXacNhan").text(data.daXacNhan ?? 0);
+            $("#daKham").text(data.daKham ?? 0);
+            $("#daHuy").text(data.daHuy ?? 0);
+
+            capNhatBieuDoTheoNgay(data.theoNgay);
+            capNhatBieuDoTrangThai(data.theoTrangThai);
+
+            hienThiBang("#bangBacSi", data.theoBacSi, "tenBacSi");
+            hienThiBang("#bangChuyenKhoa", data.theoChuyenKhoa, "tenChuyenKhoa");
+            hienThiBang("#bangThang", data.theoThang, "thang");
+        }
+
+        function taiDuLieuThongKe() {
+            xoaThongBao();
+
+            const tuNgay = $("#tuNgay").val();
+            const denNgay = $("#denNgay").val();
+
+            if (!tuNgay || !denNgay) {
+                hienThongBao("Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.");
+                return;
+            }
+
+            if (tuNgay > denNgay) {
+                hienThongBao("Ngày bắt đầu không được lớn hơn ngày kết thúc.");
+                return;
+            }
+
+            $("#btnThongKe").prop("disabled", true).text("Đang tải...");
+
+            $.ajax({
+                url: '@Url.Action("ThongKe", "BaoCao")',
+                type: "GET",
+                data: {
+                    tuNgay: tuNgay,
+                    denNgay: denNgay
+                },
+                success: function (data) {
+                    if (!data || data.thanhCong !== true) {
+                        hienThongBao(data?.thongBao || "Không thể tải dữ liệu thống kê.");
+                        return;
+                    }
+
+                    capNhatSoLieu(data);
+                },
+                error: function (xhr) {
+                    let noiDung = "Không thể tải dữ liệu thống kê. Vui lòng thử lại.";
+
+                    if (xhr.responseJSON?.thongBao) {
+                        noiDung = xhr.responseJSON.thongBao;
+                    }
+
+                    hienThongBao(noiDung);
+                },
+                complete: function () {
+                    $("#btnThongKe").prop("disabled", false).html(
+                        '<i class="bi bi-search"></i> Thống kê'
+                    );
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            $("#btnThongKe").on("click", taiDuLieuThongKe);
+
+            $("#btnLamMoi").on("click", function () {
+                const homNay = new Date();
+                const ngayDauThang = new Date(
+                    homNay.getFullYear(),
+                    homNay.getMonth(),
+                    1
+                );
+
+                function dinhDangNgay(date) {
+                    const nam = date.getFullYear();
+                    const thang = String(date.getMonth() + 1).padStart(2, "0");
+                    const ngay = String(date.getDate()).padStart(2, "0");
+                    return `${nam}-${thang}-${ngay}`;
+                }
+
+                $("#tuNgay").val(dinhDangNgay(ngayDauThang));
+                $("#denNgay").val(dinhDangNgay(homNay));
+
+                taiDuLieuThongKe();
+            });
+
+            taiDuLieuThongKe();
+        });
+    </script>
+}

@@ -205,5 +205,21 @@ public class AuthController : Controller
         TempData["RegisterSuccess"] = "Dang ky tai khoan thanh cong. Vui long dang nhap.";
         return RedirectToAction(nameof(Login));
     }
+[Authorize]
+public IActionResult WhoAmI()
+{
+    return Json(new
+    {
+        DaDangNhap = User.Identity?.IsAuthenticated,
+        TenDangNhap = User.FindFirst("TenDangNhap")?.Value,
+        VaiTroTrongCookie = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value,
+        LaQuanTriVien = User.IsInRole("QuanTriVien"),
+        DanhSachClaims = User.Claims.Select(c => new
+        {
+            Loai = c.Type,
+            GiaTri = c.Value
+        })
+    });
+}
 }
 

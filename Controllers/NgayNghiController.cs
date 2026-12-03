@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -38,6 +39,30 @@ namespace ClinicBook.Controllers
             return bacSi?.MaBacSi;
         }
 
+        private void BoQuaKiemTraNavigation()
+        {
+            ModelState.Remove(nameof(NgayNghi.MaBacSiNavigation));
+        }
+
+        private void KiemTraThoiGian(NgayNghi ngayNghi)
+        {
+            if (ngayNghi.GioBatDau.HasValue != ngayNghi.GioKetThuc.HasValue)
+            {
+                ModelState.AddModelError(
+                    nameof(ngayNghi.GioKetThuc),
+                    "Phải nhập cả giờ bắt đầu và giờ kết thúc, hoặc để trống cả hai nếu nghỉ cả ngày.");
+            }
+
+            if (ngayNghi.GioBatDau.HasValue &&
+                ngayNghi.GioKetThuc.HasValue &&
+                ngayNghi.GioKetThuc.Value <= ngayNghi.GioBatDau.Value)
+            {
+                ModelState.AddModelError(
+                    nameof(ngayNghi.GioKetThuc),
+                    "Giờ kết thúc phải lớn hơn giờ bắt đầu.");
+            }
+        }
+
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan,BacSi")]
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
@@ -66,9 +91,7 @@ namespace ClinicBook.Controllers
                     (n.LyDo != null && n.LyDo.Contains(search)) ||
                     (n.MaBacSiNavigation.MaTaiKhoanNavigation != null &&
                      n.MaBacSiNavigation.MaTaiKhoanNavigation.HoTen != null &&
-                     n.MaBacSiNavigation.MaTaiKhoanNavigation.HoTen.Contains(search)) ||
-                    n.NgayNghi1.ToString().Contains(search)
-                );
+                     n.MaBacSiNavigation.MaTaiKhoanNavigation.HoTen.Contains(search)));
             }
 
             int totalItems = await query.CountAsync();
@@ -121,21 +144,17 @@ namespace ClinicBook.Controllers
         [Authorize(Roles = "QuanTriVien,BacSi")]
         public async Task<IActionResult> Create()
         {
-            await LoadDropdowns();
+            int? maBacSi = null;
 
             if (LaBacSi())
             {
-                var maBacSi = await GetMaBacSiCuaTaiKhoan();
+                maBacSi = await GetMaBacSiCuaTaiKhoan();
 
                 if (maBacSi == null)
                     return Forbid();
-
-                ViewData["MaBacSi"] = new SelectList(
-                    await _context.BacSis.Where(b => b.MaBacSi == maBacSi).ToListAsync(),
-                    "MaBacSi",
-                    "MaBacSi",
-                    maBacSi);
             }
+
+            await LoadDropdowns(maBacSi, LaBacSi());
 
             return View();
         }
@@ -157,6 +176,10 @@ namespace ClinicBook.Controllers
                 ngayNghi.MaBacSi = maBacSi.Value;
             }
 
+            // Không yêu cầu form gửi đối tượng điều hướng MaBacSiNavigation.
+            BoQuaKiemTraNavigation();
+            KiemTraThoiGian(ngayNghi);
+
             if (ModelState.IsValid)
             {
                 ngayNghi.NgayTao = DateTime.Now;
@@ -164,10 +187,11 @@ namespace ClinicBook.Controllers
                 _context.NgayNghis.Add(ngayNghi);
                 await _context.SaveChangesAsync();
 
+                TempData["Success"] = "Thêm ngày nghỉ thành công.";
                 return RedirectToAction(nameof(Index));
             }
 
-            await LoadDropdowns(ngayNghi.MaBacSi);
+            await LoadDropdowns(ngayNghi.MaBacSi, LaBacSi());
             return View(ngayNghi);
         }
 
@@ -190,7 +214,7 @@ namespace ClinicBook.Controllers
                     return Forbid();
             }
 
-            await LoadDropdowns(ngayNghi.MaBacSi);
+            await LoadDropdowns(ngayNghi.MaBacSi, LaBacSi());
             return View(ngayNghi);
         }
 
@@ -220,9 +244,12 @@ namespace ClinicBook.Controllers
                 model.MaBacSi = maBacSi.Value;
             }
 
+            BoQuaKiemTraNavigation();
+            KiemTraThoiGian(model);
+
             if (!ModelState.IsValid)
             {
-                await LoadDropdowns(model.MaBacSi);
+                await LoadDropdowns(model.MaBacSi, LaBacSi());
                 return View(model);
             }
 
@@ -234,6 +261,7 @@ namespace ClinicBook.Controllers
 
             await _context.SaveChangesAsync();
 
+            TempData["Success"] = "Cập nhật ngày nghỉ thành công.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -283,19 +311,30 @@ namespace ClinicBook.Controllers
             _context.NgayNghis.Remove(ngayNghi);
             await _context.SaveChangesAsync();
 
+            TempData["Success"] = "Xóa ngày nghỉ thành công.";
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task LoadDropdowns(int? maBacSi = null)
+        private async Task LoadDropdowns(
+            int? maBacSi = null,
+            bool chiBacSiHienTai = false)
         {
-            var danhSach = await _context.BacSis
+            var query = _context.BacSis
                 .Include(b => b.MaTaiKhoanNavigation)
+                .AsQueryable();
+
+            if (chiBacSiHienTai && maBacSi.HasValue)
+            {
+                query = query.Where(b => b.MaBacSi == maBacSi.Value);
+            }
+
+            var danhSach = await query
                 .Select(b => new
                 {
                     b.MaBacSi,
                     TenHienThi = b.MaTaiKhoanNavigation != null
                         ? b.MaTaiKhoanNavigation.HoTen
-                        : "Bac si " + b.MaBacSi
+                        : "Bác sĩ " + b.MaBacSi
                 })
                 .ToListAsync();
 

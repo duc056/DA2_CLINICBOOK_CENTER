@@ -1,49 +1,76 @@
+
 @model ClinicBook.Models.KetQuaKham
 
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "Lập kết quả khám";
+    bool laBacSi = User.IsInRole("BacSi");
 }
 
-<h1>Create</h1>
+<div class="container py-4">
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Lập kết quả khám</h4>
+        </div>
 
-<h4>KetQuaKham</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="form-group">
-                <label asp-for="MaLichHen" class="control-label"></label>
-                <select asp-for="MaLichHen" class ="form-control" asp-items="ViewBag.MaLichHen"></select>
-            </div>
-            <div class="form-group">
-                <label asp-for="TrieuChung" class="control-label"></label>
-                <input asp-for="TrieuChung" class="form-control" />
-                <span asp-validation-for="TrieuChung" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="KetQua" class="control-label"></label>
-                <input asp-for="KetQua" class="form-control" />
-                <span asp-validation-for="KetQua" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="LoiDan" class="control-label"></label>
-                <input asp-for="LoiDan" class="form-control" />
-                <span asp-validation-for="LoiDan" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="MaBacSi" class="control-label"></label>
-                <select asp-for="MaBacSi" class ="form-control" asp-items="ViewBag.MaBacSi"></select>
-            </div>
-            <div class="form-group">
-                <input type="submit" value="Create" class="btn btn-primary" />
-            </div>
-        </form>
+        <div class="card-body">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="MaLichHen" class="form-label">Lịch hẹn đã xác nhận</label>
+                    <select asp-for="MaLichHen" class="form-select" asp-items="ViewBag.MaLichHen">
+                        <option value="">-- Chọn lịch hẹn --</option>
+                    </select>
+                    <span asp-validation-for="MaLichHen" class="text-danger"></span>
+                    <small class="text-muted">Chỉ hiển thị lịch hẹn đã xác nhận và chưa có kết quả khám.</small>
+                </div>
+
+                @if (laBacSi)
+                {
+                    <input type="hidden" asp-for="MaBacSi" />
+                    <div class="mb-3">
+                        <label class="form-label">Bác sĩ phụ trách</label>
+                        <input class="form-control" value="@ViewBag.TenBacSi" readonly />
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <label asp-for="MaBacSi" class="form-label">Bác sĩ khám</label>
+                        <select asp-for="MaBacSi" class="form-select" asp-items="ViewBag.MaBacSi">
+                            <option value="">-- Chọn bác sĩ --</option>
+                        </select>
+                        <span asp-validation-for="MaBacSi" class="text-danger"></span>
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label asp-for="TrieuChung" class="form-label">Triệu chứng</label>
+                    <textarea asp-for="TrieuChung" class="form-control" rows="3"></textarea>
+                    <span asp-validation-for="TrieuChung" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="KetQua" class="form-label">Kết quả khám / Chẩn đoán</label>
+                    <textarea asp-for="KetQua" class="form-control" rows="4"></textarea>
+                    <span asp-validation-for="KetQua" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="LoiDan" class="form-label">Lời dặn của bác sĩ</label>
+                    <textarea asp-for="LoiDan" class="form-control" rows="3"></textarea>
+                    <span asp-validation-for="LoiDan" class="text-danger"></span>
+                </div>
+
+                <div class="alert alert-info">
+                    Khi lưu kết quả thành công, lịch hẹn sẽ tự động chuyển sang trạng thái <strong>Đã khám</strong>.
+                </div>
+
+                <button type="submit" class="btn btn-primary">Lưu kết quả khám</button>
+                <a asp-action="Index" class="btn btn-secondary">Quay lại</a>
+            </form>
+        </div>
     </div>
-</div>
-
-<div>
-    <a asp-action="Index">Back to List</a>
 </div>
 
 @section Scripts {

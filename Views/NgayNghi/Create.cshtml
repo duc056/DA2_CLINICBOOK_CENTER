@@ -1,52 +1,108 @@
 @model ClinicBook.Models.NgayNghi
 
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "Thêm ngày nghỉ";
 }
 
-<h1>Create</h1>
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h4 class="mb-0">Thêm ngày nghỉ của bác sĩ</h4>
+                </div>
 
-<h4>NgayNghi</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="form-group">
-                <label asp-for="MaBacSi" class="control-label"></label>
-                <select asp-for="MaBacSi" class ="form-control" asp-items="ViewBag.MaBacSi"></select>
+                <div class="card-body p-4">
+                    <form asp-action="Create" method="post">
+                        <div asp-validation-summary="All"
+                             class="text-danger mb-3"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="MaBacSi" class="form-label">
+                                Bác sĩ
+                            </label>
+                            <select asp-for="MaBacSi"
+                                    class="form-select"
+                                    asp-items="ViewBag.MaBacSi">
+                                <option value="">-- Chọn bác sĩ --</option>
+                            </select>
+                            <span asp-validation-for="MaBacSi"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="NgayNghi1" class="form-label">
+                                Ngày nghỉ
+                            </label>
+                            <input asp-for="NgayNghi1"
+                                   type="date"
+                                   class="form-control" />
+                            <span asp-validation-for="NgayNghi1"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="alert alert-info">
+                            Để trống cả giờ bắt đầu và giờ kết thúc nếu bác sĩ
+                            nghỉ cả ngày. Nếu chỉ nghỉ một buổi, hãy nhập cả hai giờ.
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="GioBatDau" class="form-label">
+                                    Giờ bắt đầu
+                                </label>
+                                <input asp-for="GioBatDau"
+                                       type="time"
+                                       class="form-control"
+                                       step="60" />
+                                <span asp-validation-for="GioBatDau"
+                                      class="text-danger"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="GioKetThuc" class="form-label">
+                                    Giờ kết thúc
+                                </label>
+                                <input asp-for="GioKetThuc"
+                                       type="time"
+                                       class="form-control"
+                                       step="60" />
+                                <span asp-validation-for="GioKetThuc"
+                                      class="text-danger"></span>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="LyDo" class="form-label">
+                                Lý do nghỉ
+                            </label>
+                            <textarea asp-for="LyDo"
+                                      class="form-control"
+                                      rows="3"
+                                      placeholder="Nhập lý do nghỉ (nếu có)"></textarea>
+                            <span asp-validation-for="LyDo"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save"></i> Lưu ngày nghỉ
+                            </button>
+
+                            <a asp-action="Index"
+                               class="btn btn-outline-secondary">
+                                Quay lại
+                            </a>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <div class="form-group">
-                <label asp-for="NgayNghi1" class="control-label"></label>
-                <input asp-for="NgayNghi1" class="form-control" />
-                <span asp-validation-for="NgayNghi1" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="GioBatDau" class="control-label"></label>
-                <input asp-for="GioBatDau" class="form-control" />
-                <span asp-validation-for="GioBatDau" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="GioKetThuc" class="control-label"></label>
-                <input asp-for="GioKetThuc" class="form-control" />
-                <span asp-validation-for="GioKetThuc" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <label asp-for="LyDo" class="control-label"></label>
-                <input asp-for="LyDo" class="form-control" />
-                <span asp-validation-for="LyDo" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <input type="submit" value="Create" class="btn btn-primary" />
-            </div>
-        </form>
+        </div>
     </div>
 </div>
 
-<div>
-    <a asp-action="Index">Back to List</a>
-</div>
-
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
 }

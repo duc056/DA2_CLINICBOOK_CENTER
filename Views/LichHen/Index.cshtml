@@ -1,35 +1,60 @@
-﻿@model IEnumerable<ClinicBook.Models.LichHen>
+﻿
+@model IEnumerable<ClinicBook.Models.LichHen>
+
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
-    ViewData["Title"] = "Danh sách lịch hẹn";
+    ViewData["Title"] = "Quản lý lịch hẹn";
+
     var laBenhNhan = User.IsInRole("BenhNhan");
+    var laBacSi = User.IsInRole("BacSi");
     var coQuyenQuanLy = User.IsInRole("QuanTriVien") || User.IsInRole("NhanVienTiepNhan");
+
+    int trangHienTai = ViewBag.TrangHienTai ?? 1;
+    int tongSoTrang = ViewBag.TongSoTrang ?? 1;
+    int tongSoLichHen = ViewBag.TongSoLichHen ?? 0;
+
+    var danhSachBacSi = ViewBag.DanhSachBacSi as SelectList;
+    var danhSachChuyenKhoa = ViewBag.DanhSachChuyenKhoa as SelectList;
+
+    string tuKhoa = ViewBag.TuKhoa as string ?? "";
+    string tuNgay = ViewBag.TuNgay as string ?? "";
+    string denNgay = ViewBag.DenNgay as string ?? "";
+    string trangThai = ViewBag.TrangThai as string ?? "";
 }
 
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-            <h2>Danh sách lịch hẹn</h2>
-            <p class="text-muted mb-0">Theo dõi thông tin và trạng thái lịch khám</p>
+            <h2 class="fw-bold mb-1">Quản lý lịch hẹn</h2>
+            <p class="text-muted mb-0">Theo dõi, tìm kiếm và quản lý lịch khám</p>
         </div>
 
         @if (laBenhNhan)
         {
             <a asp-action="DatLich" class="btn btn-primary">
-                + Đặt lịch khám
+                <i class="bi bi-calendar-plus"></i> Đặt lịch khám
             </a>
         }
         else if (coQuyenQuanLy)
         {
             <a asp-action="Create" class="btn btn-primary">
-                + Tạo lịch hẹn
+                <i class="bi bi-plus-circle"></i> Tạo lịch hẹn
             </a>
         }
     </div>
 
+    <div id="thongBaoAjax"></div>
+
+    @* Token CSRF dùng chung cho AJAX của nhân viên và quản trị viên *@
+    <div class="d-none">
+        @Html.AntiForgeryToken()
+    </div>
+
     @if (TempData["SuccessMessage"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <div class="alert alert-success alert-dismissible fade show">
             @TempData["SuccessMessage"]
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
@@ -37,60 +62,173 @@
 
     @if (TempData["ErrorMessage"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show">
             @TempData["ErrorMessage"]
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
 
+    <div class="row mb-3">
+        <div class="col-md-4 col-lg-3">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <div class="text-muted small">Tổng số lịch hẹn</div>
+                    <div class="fs-3 fw-bold text-primary">@tongSoLichHen</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (coQuyenQuanLy)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white fw-bold">
+                <i class="bi bi-funnel"></i> Tìm kiếm và lọc lịch hẹn
+            </div>
+
+            <div class="card-body">
+                <form asp-action="Index" method="get">
+                    <div class="row g-3">
+
+                        <div class="col-md-6 col-lg-4">
+                            <label class="form-label">Từ khóa</label>
+                            <input type="text"
+                                   name="tuKhoa"
+                                   value="@tuKhoa"
+                                   class="form-control"
+                                   placeholder="Tên bệnh nhân, bác sĩ, số điện thoại, lý do khám..." />
+                        </div>
+
+                        <div class="col-md-6 col-lg-2">
+                            <label class="form-label">Từ ngày</label>
+                            <input type="date"
+                                   name="tuNgay"
+                                   value="@tuNgay"
+                                   class="form-control" />
+                        </div>
+
+                        <div class="col-md-6 col-lg-2">
+                            <label class="form-label">Đến ngày</label>
+                            <input type="date"
+                                   name="denNgay"
+                                   value="@denNgay"
+                                   class="form-control" />
+                        </div>
+
+                        <div class="col-md-6 col-lg-2">
+                            <label class="form-label">Bác sĩ</label>
+                            <select name="maBacSi" class="form-select">
+                                <option value="">-- Tất cả bác sĩ --</option>
+
+                                @if (danhSachBacSi != null)
+                                {
+                                    foreach (var bacSi in danhSachBacSi)
+                                    {
+                                        <option value="@bacSi.Value" selected="@bacSi.Selected">
+                                            @bacSi.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 col-lg-2">
+                            <label class="form-label">Chuyên khoa</label>
+                            <select name="maChuyenKhoa" class="form-select">
+                                <option value="">-- Tất cả --</option>
+
+                                @if (danhSachChuyenKhoa != null)
+                                {
+                                    foreach (var chuyenKhoa in danhSachChuyenKhoa)
+                                    {
+                                        <option value="@chuyenKhoa.Value" selected="@chuyenKhoa.Selected">
+                                            @chuyenKhoa.Text
+                                        </option>
+                                    }
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 col-lg-3">
+                            <label class="form-label">Trạng thái</label>
+                            <select name="trangThai" class="form-select">
+                                <option value="">-- Tất cả trạng thái --</option>
+                                <option value="ChoXacNhan" selected="@(trangThai == "ChoXacNhan")">Chờ xác nhận</option>
+                                <option value="DaXacNhan" selected="@(trangThai == "DaXacNhan")">Đã xác nhận</option>
+                                <option value="DaKham" selected="@(trangThai == "DaKham")">Đã khám</option>
+                                <option value="DaHuy" selected="@(trangThai == "DaHuy")">Đã hủy</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 col-lg-9 d-flex align-items-end gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-search"></i> Tìm kiếm
+                            </button>
+
+                            <a asp-action="Index" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-counterclockwise"></i> Làm mới
+                            </a>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
     <div class="card shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Danh sách lịch hẹn</span>
+            <span class="text-muted small">Trang @trangHienTai / @Math.Max(tongSoTrang, 1)</span>
+        </div>
+
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-bordered table-hover align-middle">
                     <thead class="table-light">
                         <tr>
                             <th>Mã lịch</th>
-                            <th>Thời gian bắt đầu</th>
-                            <th>Thời gian kết thúc</th>
+                            <th>Thời gian khám</th>
                             <th>Lý do khám</th>
-                            <th>Trạng thái</th>
+
                             @if (!laBenhNhan)
                             {
                                 <th>Bệnh nhân</th>
                             }
-                            <th>Bác sĩ</th>
+
+                            @if (!laBacSi)
+                            {
+                                <th>Bác sĩ</th>
+                            }
+
                             <th>Phòng khám</th>
+                            <th>Trạng thái</th>
                             <th>Ngày đặt</th>
-                            <th>Thao tác</th>
+                            <th style="min-width:150px">Thao tác</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         @if (Model != null && Model.Any())
                         {
-                            @foreach (var item in Model)
+                            foreach (var item in Model)
                             {
-                                <tr>
-                                    <td>@item.MaLichHen</td>
-                                    <td>@item.ThoiGianBatDau.ToString("dd/MM/yyyy HH:mm")</td>
-                                    <td>@item.ThoiGianKetThuc.ToString("dd/MM/yyyy HH:mm")</td>
-                                    <td>@item.LyDoKham</td>
+                                <tr id="lichHen-@item.MaLichHen">
+                                    <td class="fw-semibold">#@item.MaLichHen</td>
+
                                     <td>
-                                        @if (item.TrangThai == "ChoXacNhan")
-                                        {
-                                            <span class="badge bg-warning text-dark">Chờ xác nhận</span>
-                                        }
-                                        else if (item.TrangThai == "DaHuy")
-                                        {
-                                            <span class="badge bg-danger">Đã hủy</span>
-                                        }
-                                        else if (item.TrangThai == "DaXacNhan")
-                                        {
-                                            <span class="badge bg-success">Đã xác nhận</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">@item.TrangThai</span>
-                                        }
+                                        <div>@item.ThoiGianBatDau.ToString("dd/MM/yyyy")</div>
+                                        <div class="text-primary fw-semibold">
+                                            @item.ThoiGianBatDau.ToString("HH:mm")
+                                            -
+                                            @item.ThoiGianKetThuc.ToString("HH:mm")
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        @(string.IsNullOrWhiteSpace(item.LyDoKham)
+                                            ? "Không có"
+                                            : item.LyDoKham)
                                     </td>
 
                                     @if (!laBenhNhan)
@@ -98,11 +236,43 @@
                                         <td>@item.MaBenhNhanNavigation?.MaTaiKhoanNavigation?.HoTen</td>
                                     }
 
-                                    <td>@item.MaBacSiNavigation?.MaTaiKhoanNavigation?.HoTen</td>
+                                    @if (!laBacSi)
+                                    {
+                                        <td>@item.MaBacSiNavigation?.MaTaiKhoanNavigation?.HoTen</td>
+                                    }
+
                                     <td>@item.MaPhongKhamNavigation?.TenPhongKham</td>
+
+                                    <td>
+                                        <span id="badgeTrangThai-@item.MaLichHen">
+                                            @if (item.TrangThai == "ChoXacNhan")
+                                            {
+                                                <span class="badge bg-warning text-dark">Chờ xác nhận</span>
+                                            }
+                                            else if (item.TrangThai == "DaXacNhan")
+                                            {
+                                                <span class="badge bg-success">Đã xác nhận</span>
+                                            }
+                                            else if (item.TrangThai == "DaKham")
+                                            {
+                                                <span class="badge bg-primary">Đã khám</span>
+                                            }
+                                            else if (item.TrangThai == "DaHuy")
+                                            {
+                                                <span class="badge bg-danger">Đã hủy</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">@item.TrangThai</span>
+                                            }
+                                        </span>
+                                    </td>
+
                                     <td>@item.NgayDat.ToString("dd/MM/yyyy HH:mm")</td>
+
                                     <td>
                                         <div class="d-flex flex-wrap gap-1">
+
                                             <a asp-action="Details"
                                                asp-route-id="@item.MaLichHen"
                                                class="btn btn-sm btn-outline-info">
@@ -116,6 +286,16 @@
                                                    class="btn btn-sm btn-outline-primary">
                                                     Sửa
                                                 </a>
+
+                                                @if (item.TrangThai != "DaHuy")
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-success btn-mo-trang-thai"
+                                                            data-id="@item.MaLichHen"
+                                                            data-trang-thai="@item.TrangThai">
+                                                        Trạng thái
+                                                    </button>
+                                                }
                                             }
 
                                             @if (laBenhNhan &&
@@ -125,13 +305,19 @@
                                                 <form asp-action="HuyLichBenhNhan"
                                                       method="post"
                                                       onsubmit="return confirm('Bạn có chắc chắn muốn hủy lịch hẹn này không?');">
+
                                                     @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@item.MaLichHen" />
+
+                                                    <input type="hidden"
+                                                           name="id"
+                                                           value="@item.MaLichHen" />
+
                                                     <button type="submit" class="btn btn-sm btn-outline-danger">
                                                         Hủy lịch
                                                     </button>
                                                 </form>
                                             }
+
                                         </div>
                                     </td>
                                 </tr>
@@ -140,14 +326,291 @@
                         else
                         {
                             <tr>
-                                <td colspan="@(!laBenhNhan ? 10 : 9)" class="text-center text-muted py-4">
-                                    Không có dữ liệu lịch hẹn nào.
+                                <td colspan="9" class="text-center text-muted py-4">
+                                    Không tìm thấy lịch hẹn phù hợp.
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+
+            @if (tongSoTrang > 1)
+            {
+                <nav class="mt-3">
+                    <ul class="pagination justify-content-center flex-wrap">
+
+                        <li class="page-item @(trangHienTai <= 1 ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-tuKhoa="@tuKhoa"
+                               asp-route-tuNgay="@tuNgay"
+                               asp-route-denNgay="@denNgay"
+                               asp-route-maBacSi="@ViewBag.MaBacSi"
+                               asp-route-maChuyenKhoa="@ViewBag.MaChuyenKhoa"
+                               asp-route-trangThai="@trangThai"
+                               asp-route-page="@(trangHienTai - 1)">
+                                Trước
+                            </a>
+                        </li>
+
+                        @for (int i = 1; i <= tongSoTrang; i++)
+                        {
+                            <li class="page-item @(i == trangHienTai ? "active" : "")">
+                                <a class="page-link"
+                                   asp-action="Index"
+                                   asp-route-tuKhoa="@tuKhoa"
+                                   asp-route-tuNgay="@tuNgay"
+                                   asp-route-denNgay="@denNgay"
+                                   asp-route-maBacSi="@ViewBag.MaBacSi"
+                                   asp-route-maChuyenKhoa="@ViewBag.MaChuyenKhoa"
+                                   asp-route-trangThai="@trangThai"
+                                   asp-route-page="@i">
+                                    @i
+                                </a>
+                            </li>
+                        }
+
+                        <li class="page-item @(trangHienTai >= tongSoTrang ? "disabled" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-tuKhoa="@tuKhoa"
+                               asp-route-tuNgay="@tuNgay"
+                               asp-route-denNgay="@denNgay"
+                               asp-route-maBacSi="@ViewBag.MaBacSi"
+                               asp-route-maChuyenKhoa="@ViewBag.MaChuyenKhoa"
+                               asp-route-trangThai="@trangThai"
+                               asp-route-page="@(trangHienTai + 1)">
+                                Sau
+                            </a>
+                        </li>
+
+                    </ul>
+                </nav>
+            }
         </div>
     </div>
 </div>
+
+@if (coQuyenQuanLy)
+{
+    <div class="modal fade" id="modalTrangThai" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Cập nhật trạng thái lịch hẹn</h5>
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <input type="hidden" id="maLichHenCapNhat" />
+
+                    <label class="form-label">Trạng thái mới</label>
+                    <select id="trangThaiMoi" class="form-select mb-3">
+                        <option value="ChoXacNhan">Chờ xác nhận</option>
+                        <option value="DaXacNhan">Đã xác nhận</option>
+                        <option value="DaKham">Đã khám</option>
+                        <option value="DaHuy">Đã hủy</option>
+                    </select>
+
+                    <label class="form-label">Ghi chú</label>
+                    <textarea id="ghiChuTrangThai"
+                              class="form-control"
+                              rows="3"
+                              maxlength="500"
+                              placeholder="Nhập ghi chú nếu có..."></textarea>
+
+                    <div class="form-text">
+                        Lịch đã hủy không thể khôi phục trạng thái.
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Đóng
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            id="btnLuuTrangThai">
+                        Lưu thay đổi
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        const tokenAntiForgery =
+            document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+
+        // Mở modal cập nhật trạng thái.
+        function moCapNhatTrangThai(id, trangThaiHienTai) {
+            document.getElementById("maLichHenCapNhat").value = id;
+            document.getElementById("trangThaiMoi").value = trangThaiHienTai;
+            document.getElementById("ghiChuTrangThai").value = "";
+
+            const modalElement = document.getElementById("modalTrangThai");
+            const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+            modal.show();
+        }
+
+        // Bắt sự kiện nút mở modal, không truyền dữ liệu trực tiếp vào onclick.
+        document.querySelectorAll(".btn-mo-trang-thai").forEach(button => {
+            button.addEventListener("click", function () {
+                const id = this.dataset.id;
+                const trangThaiHienTai = this.dataset.trangThai;
+
+                moCapNhatTrangThai(id, trangThaiHienTai);
+            });
+        });
+
+        // Lưu trạng thái bằng AJAX.
+        async function luuTrangThai() {
+            const id = document.getElementById("maLichHenCapNhat").value;
+            const trangThaiMoi = document.getElementById("trangThaiMoi").value;
+            const ghiChu = document.getElementById("ghiChuTrangThai").value;
+            const button = document.getElementById("btnLuuTrangThai");
+
+            if (!id || !trangThaiMoi) {
+                hienThongBao("Vui lòng chọn trạng thái hợp lệ.", "danger");
+                return;
+            }
+
+            if (!tokenAntiForgery) {
+                hienThongBao("Không tìm thấy mã bảo mật CSRF. Vui lòng tải lại trang.", "danger");
+                return;
+            }
+
+            if (trangThaiMoi === "DaHuy" &&
+                !confirm("Bạn có chắc chắn muốn hủy lịch hẹn này không?")) {
+                return;
+            }
+
+            button.disabled = true;
+            button.innerText = "Đang xử lý...";
+
+            try {
+                const formData = new URLSearchParams();
+
+                formData.append("id", id);
+                formData.append("trangThaiMoi", trangThaiMoi);
+                formData.append("ghiChu", ghiChu);
+                formData.append("__RequestVerificationToken", tokenAntiForgery);
+
+                const response = await fetch('@Url.Action("CapNhatTrangThaiAjax", "LichHen")', {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                        "RequestVerificationToken": tokenAntiForgery
+                    },
+                    body: formData.toString()
+                });
+
+                let data;
+
+                try {
+                    data = await response.json();
+                }
+                catch {
+                    throw new Error("Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại.");
+                }
+
+                if (!response.ok || data.thanhCong === false) {
+                    throw new Error(data.thongBao || "Không thể cập nhật trạng thái lịch hẹn.");
+                }
+
+                capNhatBadge(id, trangThaiMoi);
+
+                hienThongBao(
+                    data.thongBao || "Cập nhật trạng thái thành công.",
+                    "success"
+                );
+
+                const modalElement = document.getElementById("modalTrangThai");
+                bootstrap.Modal.getInstance(modalElement)?.hide();
+
+                if (trangThaiMoi === "DaHuy") {
+                    const row = document.getElementById("lichHen-" + id);
+
+                    const buttonTrangThai =
+                        row?.querySelector(".btn-mo-trang-thai");
+
+                    if (buttonTrangThai) {
+                        buttonTrangThai.remove();
+                    }
+                }
+            }
+            catch (error) {
+                hienThongBao(
+                    error.message || "Có lỗi xảy ra khi cập nhật.",
+                    "danger"
+                );
+            }
+            finally {
+                button.disabled = false;
+                button.innerText = "Lưu thay đổi";
+            }
+        }
+
+        // Gắn sự kiện cho nút lưu.
+        const buttonLuu = document.getElementById("btnLuuTrangThai");
+
+        if (buttonLuu) {
+            buttonLuu.addEventListener("click", luuTrangThai);
+        }
+
+        // Cập nhật badge bằng các chuỗi HTML cố định.
+        function capNhatBadge(id, trangThai) {
+            const badge = document.getElementById("badgeTrangThai-" + id);
+
+            if (!badge) {
+                return;
+            }
+
+            const danhSach = {
+                "ChoXacNhan": '<span class="badge bg-warning text-dark">Chờ xác nhận</span>',
+                "DaXacNhan": '<span class="badge bg-success">Đã xác nhận</span>',
+                "DaKham": '<span class="badge bg-primary">Đã khám</span>',
+                "DaHuy": '<span class="badge bg-danger">Đã hủy</span>'
+            };
+
+            badge.innerHTML = danhSach[trangThai] ||
+                '<span class="badge bg-secondary">Không xác định</span>';
+        }
+
+        // Hiển thị thông báo an toàn, không đưa nội dung người dùng vào HTML.
+        function hienThongBao(noiDung, loai) {
+            const khuVuc = document.getElementById("thongBaoAjax");
+
+            khuVuc.innerHTML = "";
+
+            const alert = document.createElement("div");
+            alert.className = "alert alert-" + loai + " alert-dismissible fade show";
+            alert.setAttribute("role", "alert");
+
+            alert.appendChild(document.createTextNode(noiDung));
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn-close";
+            button.setAttribute("data-bs-dismiss", "alert");
+
+            alert.appendChild(button);
+            khuVuc.appendChild(alert);
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        }
+    </script>
+}
