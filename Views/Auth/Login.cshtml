@@ -1,8 +1,8 @@
-﻿@model ClinicBook.ViewModels.LoginViewModel
+@model ClinicBook.ViewModels.LoginViewModel
 
 @{
     Layout = null;
-    ViewData["Title"] = "Dang nhap ClinicBook";
+    ViewData["Title"] = "Đăng nhập ClinicBook";
 }
 
 <!DOCTYPE html>
@@ -11,96 +11,75 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"]</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <style>
-        body {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, #e8f2ff, #f5f8fc);
-            font-family: Arial, sans-serif;
-        }
-        .login-card {
-            width: 100%;
-            max-width: 430px;
-            padding: 35px;
-            border: none;
-            border-radius: 18px;
-            box-shadow: 0 10px 35px rgba(0,0,0,.09);
-            background: white;
-        }
-        .logo {
-            width: 65px;
-            height: 65px;
-            margin: 0 auto 15px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 18px;
-            background: #0d6efd;
-            color: white;
-            font-size: 30px;
-            font-weight: bold;
-        }
-        .form-control {
-            padding: 12px;
-        }
-        .btn-login {
-            padding: 12px;
-            font-weight: 600;
-        }
-    </style>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    <div class="login-card">
-        <div class="text-center mb-4">
-            <div class="logo">C</div>
-            <h3 class="fw-bold">ClinicBook</h3>
-            <p class="text-muted">He thong quan ly phong kham va dat lich kham</p>
-        </div>
-
-        @if (TempData["RegisterSuccess"] != null) {
-            <div class="alert alert-success">@TempData["RegisterSuccess"]</div>
-        }
-        <form asp-controller="Auth" asp-action="Login" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="ReturnUrl" />
-
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-
-            <div class="mb-3">
-                <label asp-for="TenDangNhap" class="form-label"></label>
-                <input asp-for="TenDangNhap" class="form-control"
-                       placeholder="Nhap ten dang nhap" autofocus />
-                <span asp-validation-for="TenDangNhap" class="text-danger"></span>
+    <div class="auth">
+        <section class="auth-hero">
+            <div class="cb-brand" style="padding:0">
+                <span class="cb-mark"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                ClinicBook
             </div>
-
-            <div class="mb-3">
-                <label asp-for="MatKhau" class="form-label"></label>
-                <input asp-for="MatKhau" class="form-control"
-                       placeholder="Nhap mat khau" />
-                <span asp-validation-for="MatKhau" class="text-danger"></span>
+            <div>
+                <h1>Chăm sóc sức khỏe,<br />đặt lịch dễ dàng.</h1>
+                <p>Hệ thống quản lý phòng khám và đặt lịch khám trực tuyến dành cho bệnh nhân, nhân viên tiếp nhận và bác sĩ.</p>
+                <ul class="auth-feature">
+                    <li><i>✓</i> Chọn bác sĩ, ngày khám và khung giờ còn trống</li>
+                    <li><i>✓</i> Theo dõi trạng thái lịch hẹn theo thời gian thực</li>
+                    <li><i>✓</i> Xem kết quả khám và lịch sử khám bệnh</li>
+                </ul>
             </div>
+            <small style="color:#a9d3d5">© 2026 ClinicBook</small>
+        </section>
 
-            <div class="form-check mb-4">
-                <input asp-for="GhiNhoDangNhap" class="form-check-input" />
-                <label asp-for="GhiNhoDangNhap" class="form-check-label"></label>
+        <section class="auth-panel">
+            <div class="auth-box">
+                <h2>Chào mừng trở lại</h2>
+                <p class="auth-sub">Đăng nhập để quản lý và đặt lịch khám.</p>
+
+                @if (TempData["RegisterSuccess"] != null)
+                {
+                    <div class="alert alert-success">@TempData["RegisterSuccess"]</div>
+                }
+
+                <form asp-controller="Auth" asp-action="Login" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="TenDangNhap" class="form-label"></label>
+                        <input asp-for="TenDangNhap" class="form-control"
+                               placeholder="Nhập tên đăng nhập" autofocus />
+                        <span asp-validation-for="TenDangNhap" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="MatKhau" class="form-label"></label>
+                        <input asp-for="MatKhau" class="form-control"
+                               placeholder="Nhập mật khẩu" />
+                        <span asp-validation-for="MatKhau" class="text-danger"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="GhiNhoDangNhap" class="form-check-input" />
+                        <label asp-for="GhiNhoDangNhap" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Đăng nhập</button>
+                </form>
+
+                <div class="text-center mt-4">
+                    <span class="text-muted">Chưa có tài khoản?</span>
+                    <a asp-controller="Auth" asp-action="Register" class="fw-semibold text-decoration-none">Đăng ký ngay</a>
+                </div>
             </div>
-
-            <button type="submit" class="btn btn-primary btn-login w-100">
-                Dang nhap
-            </button>
-        </form>
-
-        <div class="text-center mt-3">
-            <span class="text-muted">Chua co tai khoan?</span>
-            <a asp-controller="Auth" asp-action="Register" class="text-decoration-none">Dang ky ngay</a>
-        </div>
-        <div class="text-center mt-4 text-muted small">
-            Â© 2026 ClinicBook
-        </div>
+        </section>
     </div>
 </body>
 </html>
-

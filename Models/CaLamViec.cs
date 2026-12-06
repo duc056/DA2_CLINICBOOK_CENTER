@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace ClinicBook.Models;
 
@@ -25,7 +26,11 @@ public partial class CaLamViec
 
     public bool TrangThai { get; set; }
 
+    [Microsoft.AspNetCore.Mvc.ModelBinding.Validation.ValidateNever]
     [ForeignKey("MaBacSi")]
     [InverseProperty("CaLamViecs")]
     public virtual BacSi MaBacSiNavigation { get; set; } = null!;
 }
+
+
+

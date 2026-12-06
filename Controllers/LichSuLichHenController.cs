@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -111,7 +111,7 @@ namespace ClinicBook.Controllers
             return View(lichSu);
         }
 
-        // Lá»‹ch sá»­ lÃ  dá»¯ liá»‡u kiá»ƒm toÃ¡n, khÃ´ng cho sá»­a hoáº·c xÃ³a trá»±c tiáº¿p.
+        // Lịch sử là dữ liệu kiểm toán, không cho sửa hoặc xóa trực tiếp.
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan,BacSi,BenhNhan")]
         public IActionResult Create()
         {

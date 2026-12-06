@@ -1,0 +1,154 @@
+@model ClinicBook.Models.LichHen
+
+@{
+    ViewData["Title"] = "Đổi lịch hẹn";
+
+    var tenBenhNhan = Model.MaBenhNhanNavigation?.MaTaiKhoanNavigation?.HoTen;
+    var tenBacSi = Model.MaBacSiNavigation?.MaTaiKhoanNavigation?.HoTen;
+}
+
+<div class="container py-4">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-warning">
+            <h4 class="mb-0">Đổi lịch hẹn #@Model.MaLichHen</h4>
+        </div>
+
+        <div class="card-body">
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+            }
+
+            <div class="alert alert-secondary">
+                <div><strong>Bệnh nhân:</strong> @tenBenhNhan</div>
+                <div><strong>Bác sĩ hiện tại:</strong> @tenBacSi</div>
+                <div>
+                    <strong>Giờ khám hiện tại:</strong>
+                    @Model.ThoiGianBatDau.ToString("dd/MM/yyyy HH:mm") -
+                    @Model.ThoiGianKetThuc.ToString("HH:mm")
+                </div>
+                <div class="mt-2 small">
+                    Lịch cũ sẽ được <strong>hủy</strong> và một lịch mới
+                    (<strong>Chờ xác nhận</strong>) được tạo trong cùng một giao dịch.
+                    Nếu đặt lịch mới thất bại, lịch cũ được giữ nguyên.
+                </div>
+            </div>
+
+            <form asp-action="DoiLich" method="post">
+                <input type="hidden" name="id" value="@Model.MaLichHen" />
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Bác sĩ</label>
+                    <select id="maBacSi" name="maBacSi" class="form-select" required>
+                        <option value="">-- Chọn bác sĩ --</option>
+                        @foreach (var bacSi in (IEnumerable<SelectListItem>)ViewBag.BacSis)
+                        {
+                            <option value="@bacSi.Value"
+                                    selected="@(bacSi.Value == Model.MaBacSi.ToString())">
+                                @bacSi.Text
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Ngày khám mới</label>
+                    <input type="date" id="ngayKham" class="form-control"
+                           min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Khung giờ còn trống</label>
+                    <select id="khungGio" name="thoiGianBatDau"
+                            class="form-select" required disabled>
+                        <option value="">-- Chọn bác sĩ và ngày khám trước --</option>
+                    </select>
+                    <div id="thongBaoKhungGio" class="form-text">
+                        Khung giờ được cập nhật theo lịch làm việc của bác sĩ.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Lý do khám</label>
+                    <textarea name="lyDoKham" class="form-control" rows="3"
+                              maxlength="500">@Model.LyDoKham</textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Ghi chú</label>
+                    <textarea name="ghiChu" class="form-control" rows="2"
+                              maxlength="500"
+                              placeholder="Để trống để tự ghi: Đổi từ lịch hẹn #@Model.MaLichHen"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-warning">Xác nhận đổi lịch</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const bacSiSelect = document.getElementById("maBacSi");
+        const ngayInput = document.getElementById("ngayKham");
+        const khungSelect = document.getElementById("khungGio");
+        const thongBao = document.getElementById("thongBaoKhungGio");
+
+        async function taiKhungGio() {
+            khungSelect.innerHTML = '<option value="">Đang tải khung giờ...</option>';
+            khungSelect.disabled = true;
+
+            if (!bacSiSelect.value || !ngayInput.value) {
+                khungSelect.innerHTML =
+                    '<option value="">-- Chọn bác sĩ và ngày khám trước --</option>';
+                thongBao.textContent = "Vui lòng chọn bác sĩ và ngày khám.";
+                return;
+            }
+
+            try {
+                const url = '@Url.Action("GetKhungGioTrong", "LichHen")'
+                    + '?maBacSi=' + encodeURIComponent(bacSiSelect.value)
+                    + '&ngay=' + encodeURIComponent(ngayInput.value);
+
+                const response = await fetch(url);
+
+                if (!response.ok)
+                    throw new Error("Không tải được khung giờ.");
+
+                const data = await response.json();
+
+                khungSelect.innerHTML = "";
+
+                if (!data || data.length === 0) {
+                    khungSelect.innerHTML =
+                        '<option value="">Không còn khung giờ trống</option>';
+                    thongBao.textContent =
+                        "Ngày này không có ca làm việc hoặc các khung giờ đã được đặt/nghỉ.";
+                    return;
+                }
+
+                khungSelect.innerHTML =
+                    '<option value="">-- Chọn khung giờ --</option>';
+
+                data.forEach(item => {
+                    const option = document.createElement("option");
+                    option.value = item.start;
+                    option.textContent = item.label;
+                    khungSelect.appendChild(option);
+                });
+
+                khungSelect.disabled = false;
+                thongBao.textContent = "Tìm thấy " + data.length + " khung giờ còn trống.";
+            }
+            catch (error) {
+                khungSelect.innerHTML =
+                    '<option value="">Lỗi tải khung giờ</option>';
+                thongBao.textContent = error.message;
+            }
+        }
+
+        bacSiSelect.addEventListener("change", taiKhungGio);
+        ngayInput.addEventListener("change", taiKhungGio);
+    </script>
+}

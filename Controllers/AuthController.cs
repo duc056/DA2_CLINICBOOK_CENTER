@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using ClinicBook.ViewModels;
@@ -48,7 +48,7 @@ public class AuthController : Controller
 
         if (taiKhoan == null || !taiKhoan.TrangThai)
         {
-            ModelState.AddModelError("", "Tai khoan khong ton tai hoac da bi khoa.");
+            ModelState.AddModelError("", "Tài khoản không tồn tại hoặc đã bị khóa.");
             return View(model);
         }
 
@@ -60,7 +60,7 @@ public class AuthController : Controller
 
         if (result == PasswordVerificationResult.Failed)
         {
-            ModelState.AddModelError("", "Ten dang nhap hoac mat khau khong dung.");
+            ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng.");
             return View(model);
         }
 
@@ -147,10 +147,10 @@ public class AuthController : Controller
         var email = model.Email.Trim();
 
         if (await _context.TaiKhoans.AnyAsync(x => x.TenDangNhap == tenDangNhap))
-            ModelState.AddModelError(nameof(model.TenDangNhap), "Ten dang nhap da duoc su dung.");
+            ModelState.AddModelError(nameof(model.TenDangNhap), "Tên đăng nhập đã được sử dụng.");
 
         if (await _context.TaiKhoans.AnyAsync(x => x.Email == email))
-            ModelState.AddModelError(nameof(model.Email), "Email da duoc su dung.");
+            ModelState.AddModelError(nameof(model.Email), "Email đã được sử dụng.");
 
         if (!ModelState.IsValid)
             return View(model);
@@ -160,7 +160,7 @@ public class AuthController : Controller
 
         if (vaiTroBenhNhan == null)
         {
-            ModelState.AddModelError(string.Empty, "He thong chua cau hinh vai tro BenhNhan.");
+            ModelState.AddModelError(string.Empty, "Hệ thống chưa cấu hình vai trò BenhNhan.");
             return View(model);
         }
 
@@ -198,28 +198,13 @@ public class AuthController : Controller
         catch (DbUpdateException)
         {
             ModelState.AddModelError(string.Empty,
-                "Khong the tao tai khoan. Ten dang nhap hoac email co the da ton tai.");
+                "Không thể tạo tài khoản. Tên đăng nhập hoặc email có thể đã tồn tại.");
             return View(model);
         }
 
-        TempData["RegisterSuccess"] = "Dang ky tai khoan thanh cong. Vui long dang nhap.";
+        TempData["RegisterSuccess"] = "Đăng ký tài khoản thành công. Vui lòng đăng nhập.";
         return RedirectToAction(nameof(Login));
     }
-[Authorize]
-public IActionResult WhoAmI()
-{
-    return Json(new
-    {
-        DaDangNhap = User.Identity?.IsAuthenticated,
-        TenDangNhap = User.FindFirst("TenDangNhap")?.Value,
-        VaiTroTrongCookie = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value,
-        LaQuanTriVien = User.IsInRole("QuanTriVien"),
-        DanhSachClaims = User.Claims.Select(c => new
-        {
-            Loai = c.Type,
-            GiaTri = c.Value
-        })
-    });
 }
-}
+
 

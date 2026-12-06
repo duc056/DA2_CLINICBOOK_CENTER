@@ -1,4 +1,4 @@
-
+﻿using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -23,26 +23,54 @@ namespace ClinicBook.Controllers
             _passwordHasher = passwordHasher;
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? search, int page = 1)
         {
-            var danhSach = await _context.TaiKhoans
+            const int pageSize = 10;
+
+            var query = _context.TaiKhoans
                 .Include(t => t.MaVaiTroNavigation)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                search = search.Trim();
+
+                query = query.Where(t =>
+                    t.HoTen.Contains(search) ||
+                    t.Email.Contains(search) ||
+                    t.TenDangNhap.Contains(search) ||
+                    (t.SoDienThoai != null && t.SoDienThoai.Contains(search)));
+            }
+
+            int totalItems = await query.CountAsync();
+            int totalPages = (int)Math.Ceiling(totalItems / (double)pageSize);
+
+            if (page < 1) page = 1;
+            if (totalPages > 0 && page > totalPages) page = totalPages;
+
+            var danhSach = await query
+                .OrderBy(t => t.MaTaiKhoan)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync();
+
+            ViewBag.Search = search;
+            ViewBag.Page = page;
+            ViewBag.TotalPages = totalPages;
+            ViewBag.TotalItems = totalItems;
 
             return View(danhSach);
         }
 
         public async Task<IActionResult> Details(int? id)
         {
-            if (id == null)
-                return NotFound();
+            if (id == null) return NotFound();
 
             var taiKhoan = await _context.TaiKhoans
                 .Include(t => t.MaVaiTroNavigation)
                 .FirstOrDefaultAsync(t => t.MaTaiKhoan == id);
 
-            if (taiKhoan == null)
-                return NotFound();
+            if (taiKhoan == null) return NotFound();
 
             return View(taiKhoan);
         }
@@ -62,30 +90,27 @@ namespace ClinicBook.Controllers
             if (string.IsNullOrWhiteSpace(taiKhoan.MatKhauHash))
                 ModelState.AddModelError("MatKhauHash", "Vui lòng nhập mật khẩu.");
 
-            bool trungTen = await _context.TaiKhoans
-                .AnyAsync(t => t.TenDangNhap == taiKhoan.TenDangNhap);
-
-            if (trungTen)
+            if (await _context.TaiKhoans.AnyAsync(t =>
+                t.TenDangNhap == taiKhoan.TenDangNhap))
                 ModelState.AddModelError("TenDangNhap", "Tên đăng nhập đã tồn tại.");
 
-            bool trungEmail = await _context.TaiKhoans
-                .AnyAsync(t => t.Email == taiKhoan.Email);
-
-            if (trungEmail)
+            if (await _context.TaiKhoans.AnyAsync(t =>
+                t.Email == taiKhoan.Email))
                 ModelState.AddModelError("Email", "Email đã được sử dụng.");
 
             if (ModelState.IsValid)
             {
-                string matKhauBanDau = taiKhoan.MatKhauHash;
+                string matKhau = taiKhoan.MatKhauHash;
 
                 taiKhoan.MatKhauHash =
-                    _passwordHasher.HashPassword(taiKhoan, matKhauBanDau);
+                    _passwordHasher.HashPassword(taiKhoan, matKhau);
 
                 taiKhoan.NgayTao = DateTime.Now;
 
                 _context.TaiKhoans.Add(taiKhoan);
                 await _context.SaveChangesAsync();
 
+                TempData["ThongBao"] = "Tạo tài khoản thành công.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -95,13 +120,11 @@ namespace ClinicBook.Controllers
 
         public async Task<IActionResult> Edit(int? id)
         {
-            if (id == null)
-                return NotFound();
+            if (id == null) return NotFound();
 
             var taiKhoan = await _context.TaiKhoans.FindAsync(id);
 
-            if (taiKhoan == null)
-                return NotFound();
+            if (taiKhoan == null) return NotFound();
 
             LoadRoles(taiKhoan.MaVaiTro);
             return View(taiKhoan);
@@ -109,32 +132,31 @@ namespace ClinicBook.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(
-            int id,
-            [Bind("MaTaiKhoan,MaVaiTro,TenDangNhap,Email,MatKhauHash,HoTen,SoDienThoai,AnhDaiDien,TrangThai,NgayTao")]
-            TaiKhoan input)
+        public async Task<IActionResult> Edit(int id, TaiKhoan input)
         {
-            if (id != input.MaTaiKhoan)
-                return NotFound();
-
             var taiKhoan = await _context.TaiKhoans.FindAsync(id);
+            if (taiKhoan == null) return NotFound();
 
-            if (taiKhoan == null)
-                return NotFound();
+            string? currentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            bool trungTen = await _context.TaiKhoans.AnyAsync(t =>
-                t.MaTaiKhoan != id &&
-                t.TenDangNhap == input.TenDangNhap);
+            if (currentId == id.ToString() && taiKhoan.MaVaiTro != input.MaVaiTro)
+                ModelState.AddModelError("MaVaiTro", "Không thể tự thay đổi vai trò.");
 
-            if (trungTen)
+            if (currentId == id.ToString() && !input.TrangThai)
+                ModelState.AddModelError("TrangThai", "Không thể tự khóa tài khoản.");
+
+            if (await _context.TaiKhoans.AnyAsync(t =>
+                t.MaTaiKhoan != id && t.TenDangNhap == input.TenDangNhap))
                 ModelState.AddModelError("TenDangNhap", "Tên đăng nhập đã tồn tại.");
 
-            bool trungEmail = await _context.TaiKhoans.AnyAsync(t =>
-                t.MaTaiKhoan != id &&
-                t.Email == input.Email);
-
-            if (trungEmail)
+            if (await _context.TaiKhoans.AnyAsync(t =>
+                t.MaTaiKhoan != id && t.Email == input.Email))
                 ModelState.AddModelError("Email", "Email đã được sử dụng.");
+
+            // Các trường không được sửa trong biểu mẫu.
+            ModelState.Remove(nameof(TaiKhoan.MatKhauHash));
+            ModelState.Remove(nameof(TaiKhoan.MaVaiTroNavigation));
+            ModelState.Remove(nameof(TaiKhoan.NgayTao));
 
             if (ModelState.IsValid)
             {
@@ -146,10 +168,8 @@ namespace ClinicBook.Controllers
                 taiKhoan.AnhDaiDien = input.AnhDaiDien;
                 taiKhoan.TrangThai = input.TrangThai;
 
-                // Không nhận mật khẩu mới từ form sửa thông tin.
-                // Giữ nguyên MatKhauHash hiện tại.
                 await _context.SaveChangesAsync();
-
+                TempData["ThongBao"] = "Cập nhật tài khoản thành công.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -157,23 +177,49 @@ namespace ClinicBook.Controllers
             return View(input);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DoiTrangThai(int id)
+        {
+            var taiKhoan = await _context.TaiKhoans.FindAsync(id);
+
+            if (taiKhoan == null) return NotFound();
+
+            // Không yêu cầu mật khẩu khi sửa thông tin tài khoản.
+            ModelState.Remove(nameof(TaiKhoan.MatKhauHash));
+            ModelState.Remove(nameof(TaiKhoan.MaVaiTroNavigation));
+
+            string? currentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (currentId == id.ToString())
+            {
+                TempData["Error"] = "Không thể tự khóa tài khoản đang đăng nhập.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            taiKhoan.TrangThai = !taiKhoan.TrangThai;
+            await _context.SaveChangesAsync();
+
+            TempData["ThongBao"] = taiKhoan.TrangThai
+                ? "Đã mở khóa tài khoản."
+                : "Đã khóa tài khoản.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
         public async Task<IActionResult> Delete(int? id)
         {
-            if (id == null)
-                return NotFound();
+            if (id == null) return NotFound();
 
             var taiKhoan = await _context.TaiKhoans
                 .Include(t => t.MaVaiTroNavigation)
                 .FirstOrDefaultAsync(t => t.MaTaiKhoan == id);
 
-            if (taiKhoan == null)
-                return NotFound();
+            if (taiKhoan == null) return NotFound();
 
-            if (User.FindFirst(
-                System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                == id.Value.ToString())
+            if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id.Value.ToString())
             {
-                TempData["Error"] = "Bạn không thể xóa tài khoản đang đăng nhập.";
+                TempData["Error"] = "Không thể xóa tài khoản đang đăng nhập.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -184,25 +230,22 @@ namespace ClinicBook.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var maTaiKhoanDangNhap = User.FindFirst(
-                System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-
-            if (maTaiKhoanDangNhap == id.ToString())
+            if (User.FindFirstValue(ClaimTypes.NameIdentifier) == id.ToString())
             {
-                TempData["Error"] = "Bạn không thể xóa tài khoản đang đăng nhập.";
+                TempData["Error"] = "Không thể xóa tài khoản đang đăng nhập.";
                 return RedirectToAction(nameof(Index));
             }
 
             var taiKhoan = await _context.TaiKhoans.FindAsync(id);
 
-            if (taiKhoan == null)
-                return NotFound();
+            if (taiKhoan == null) return NotFound();
 
             _context.TaiKhoans.Remove(taiKhoan);
 
             try
             {
                 await _context.SaveChangesAsync();
+                TempData["ThongBao"] = "Đã xóa tài khoản.";
             }
             catch (DbUpdateException)
             {
@@ -223,3 +266,6 @@ namespace ClinicBook.Controllers
         }
     }
 }
+
+
+

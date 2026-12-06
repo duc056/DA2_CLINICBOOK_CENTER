@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -113,7 +113,7 @@ namespace ClinicBook.Controllers
                 if (daCoHoSo)
                 {
                     ModelState.AddModelError("MaTaiKhoan",
-                        "Tai khoan nay da co ho so benh nhan.");
+                        "Tài khoản này đã có hồ sơ bệnh nhân.");
                 }
                 else
                 {
@@ -171,7 +171,7 @@ namespace ClinicBook.Controllers
             if (biTrung)
             {
                 ModelState.AddModelError("MaTaiKhoan",
-                    "Tai khoan da duoc gan cho ho so khac.");
+                    "Tài khoản đã được gán cho hồ sơ khác.");
                 LoadDropdowns(model.MaTaiKhoan);
                 return View(model);
             }

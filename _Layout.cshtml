@@ -1,0 +1,180 @@
+@{
+    var daDangNhap = User.Identity?.IsAuthenticated == true;
+    var laQuanTri = User.IsInRole("QuanTriVien");
+    var laNhanVien = User.IsInRole("NhanVienTiepNhan");
+    var laBacSi = User.IsInRole("BacSi");
+    var laBenhNhan = User.IsInRole("BenhNhan");
+
+    var tenNguoiDung = User.Identity?.Name ?? "";
+    var chuCai = tenNguoiDung.Length > 0 ? tenNguoiDung.Substring(0, 1).ToUpper() : "?";
+    var vaiTro = laQuanTri ? "Quản trị viên" : laNhanVien ? "Nhân viên tiếp nhận"
+               : laBacSi ? "Bác sĩ" : laBenhNhan ? "Bệnh nhân" : "";
+
+    var curC = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var curA = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    var menu = new List<(string Nhom, string Ten, string C, string A, string Icon)>();
+    void Them(string nhom, string ten, string c, string a, string icon) => menu.Add((nhom, ten, c, a, icon));
+    bool Active(string c, string a) => curC == c && (c != "LichHen" || (a == "DatLich") == (curA == "DatLich"));
+
+    if (daDangNhap)
+    {
+        Them("Tổng quan", "Trang tổng quan", "Dashboard", "Index", "home");
+        Them("Tổng quan", "Hồ sơ cá nhân", "HoSoCaNhan", "Index", "user");
+        Them("Tổng quan", "Đổi mật khẩu", "DoiMatKhau", "Index", "lock");
+    }
+    if (laQuanTri)
+    {
+        Them("Quản lý hệ thống", "Tài khoản", "TaiKhoan", "Index", "user");
+        Them("Quản lý hệ thống", "Vai trò", "VaiTro", "Index", "shield");
+        Them("Quản lý hệ thống", "Bệnh nhân", "BenhNhan", "Index", "heart");
+        Them("Quản lý hệ thống", "Bác sĩ", "BacSi", "Index", "steth");
+        Them("Quản lý hệ thống", "Chuyên khoa", "ChuyenKhoa", "Index", "cross");
+        Them("Quản lý hệ thống", "Phòng khám", "PhongKham", "Index", "building");
+        Them("Quản lý hệ thống", "Phân công chuyên khoa", "BacSiChuyenKhoa", "Index", "link");
+        Them("Lịch làm việc", "Ca làm việc", "CaLamViec", "Index", "clock");
+        Them("Lịch làm việc", "Ngày nghỉ", "NgayNghi", "Index", "calx");
+        Them("Lịch khám", "Đặt lịch khám", "LichHen", "DatLich", "plus");
+        Them("Lịch khám", "Lịch hẹn", "LichHen", "Index", "calendar");
+        Them("Lịch khám", "Lịch sử lịch hẹn", "LichSuLichHen", "Index", "history");
+        Them("Lịch khám", "Kết quả khám", "KetQuaKham", "Index", "file");
+        Them("Báo cáo", "Báo cáo thống kê", "BaoCao", "Index", "chart");
+    }
+    if (laNhanVien)
+    {
+        Them("Nghiệp vụ tiếp nhận", "Quản lý lịch hẹn", "LichHen", "Index", "calendar");
+        Them("Nghiệp vụ tiếp nhận", "Lịch sử lịch hẹn", "LichSuLichHen", "Index", "history");
+        Them("Nghiệp vụ tiếp nhận", "Bệnh nhân", "BenhNhan", "Index", "heart");
+        Them("Nghiệp vụ tiếp nhận", "Bác sĩ", "BacSi", "Index", "steth");
+        Them("Nghiệp vụ tiếp nhận", "Phòng khám", "PhongKham", "Index", "building");
+        Them("Báo cáo", "Báo cáo thống kê", "BaoCao", "Index", "chart");
+    }
+    if (laBacSi)
+    {
+        Them("Nghiệp vụ bác sĩ", "Lịch khám", "LichHen", "Index", "calendar");
+        Them("Nghiệp vụ bác sĩ", "Kết quả khám", "KetQuaKham", "Index", "file");
+        Them("Nghiệp vụ bác sĩ", "Ca làm việc", "CaLamViec", "Index", "clock");
+        Them("Nghiệp vụ bác sĩ", "Ngày nghỉ", "NgayNghi", "Index", "calx");
+    }
+    if (laBenhNhan)
+    {
+        Them("Dịch vụ bệnh nhân", "Đặt lịch khám", "LichHen", "DatLich", "plus");
+        Them("Dịch vụ bệnh nhân", "Lịch hẹn của tôi", "LichHen", "Index", "calendar");
+        Them("Dịch vụ bệnh nhân", "Lịch sử lịch hẹn", "LichSuLichHen", "Index", "history");
+        Them("Dịch vụ bệnh nhân", "Kết quả khám", "KetQuaKham", "Index", "file");
+    }
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - ClinicBook</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></symbol>
+        <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z"/></symbol>
+        <symbol id="i-steth" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 8 0V3M10 13v2a5 5 0 0 0 10 0v-2M20 11a2 2 0 1 0 0 .01"/></symbol>
+        <symbol id="i-cross" viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></symbol>
+        <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5l8-2 8 2v16M9 21v-5h6v5M9 9h.01M15 9h.01M9 13h.01M15 13h.01"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/></symbol>
+        <symbol id="i-calx" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M10 13l4 4M14 13l-4 4"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+        <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 8v4l3 2"/></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-8"/></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    </svg>
+
+    <div class="cb-app">
+        @if (daDangNhap)
+        {
+            <aside class="cb-side" id="cbSide">
+                <a class="cb-brand" asp-controller="Dashboard" asp-action="Index">
+                    <span class="cb-mark"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+                    ClinicBook
+                </a>
+
+                @foreach (var nhom in menu.GroupBy(m => m.Nhom))
+                {
+                    <div class="cb-nav-title">@nhom.Key</div>
+                    @foreach (var m in nhom)
+                    {
+                        <a href="@Url.Action(m.A, m.C)" class="cb-nav-link@(Active(m.C, m.A) ? " active" : "")">
+                            <svg class="cb-ic"><use href="@("#i-" + m.Icon)"/></svg>
+                            <span>@m.Ten</span>
+                        </a>
+                    }
+                }
+            </aside>
+        }
+
+        <div class="cb-main">
+            <header class="cb-top">
+                <div class="d-flex align-items-center gap-2">
+                    @if (daDangNhap)
+                    {
+                        <button type="button" class="cb-burger" id="cbBurger" aria-label="Mở menu">
+                            <svg class="cb-ic"><use href="#i-menu"/></svg>
+                        </button>
+                    }
+                    <h1>@ViewData["Title"]</h1>
+                </div>
+
+                @if (daDangNhap)
+                {
+                    <div class="cb-user">
+                        <span class="cb-avatar">@chuCai</span>
+                        <div>
+                            <strong>@tenNguoiDung</strong>
+                            <small>@vaiTro</small>
+                        </div>
+                        <form asp-controller="Auth" asp-action="Logout" method="post" class="m-0 ms-2">
+                            <button type="submit" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1">
+                                <svg class="cb-ic" style="width:16px;height:16px"><use href="#i-logout"/></svg>
+                                Đăng xuất
+                            </button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <a asp-controller="Auth" asp-action="Login" class="btn btn-primary btn-sm">Đăng nhập</a>
+                }
+            </header>
+
+            <main class="cb-content">
+                @RenderBody()
+            </main>
+
+            <footer class="cb-foot">© 2026 ClinicBook - Hệ thống quản lý phòng khám và đặt lịch khám trực tuyến</footer>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        const cbBurger = document.getElementById("cbBurger");
+        const cbSide = document.getElementById("cbSide");
+        if (cbBurger && cbSide) {
+            cbBurger.addEventListener("click", () => cbSide.classList.toggle("open"));
+            document.querySelector(".cb-content").addEventListener("click", () => cbSide.classList.remove("open"));
+        }
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

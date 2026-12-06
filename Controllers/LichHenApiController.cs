@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -196,14 +196,4 @@ public class LichHenApiController : ControllerBase
             trangThaiMoi
         });
     }
-}
-
-public class CapNhatTrangThaiRequest
-{
-    [Required(ErrorMessage = "Vui lòng nhập trạng thái.")]
-    [StringLength(30)]
-    public string TrangThai { get; set; } = string.Empty;
-
-    [StringLength(500)]
-    public string? GhiChu { get; set; }
 }

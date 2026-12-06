@@ -289,9 +289,7 @@ namespace ClinicBook.Controllers
                      trangThaiMoi == "DaHuy"))
                 ||
                 (lichHen.TrangThai == "DaXacNhan" &&
-                    (trangThaiMoi == "DaKham" ||
-                     trangThaiMoi == "DaHuy"));
-
+                    trangThaiMoi == "DaHuy");
             if (!chuyenTrangThaiHopLe)
             {
                 return BadRequest(new
@@ -380,7 +378,7 @@ namespace ClinicBook.Controllers
 
         // Lấy khung giờ trực tiếp từ sp_SinhKhungGioTrong.
         [HttpGet]
-        [Authorize(Roles = "BenhNhan")]
+        [Authorize(Roles = "BenhNhan,NhanVienTiepNhan,QuanTriVien")]
         public async Task<IActionResult> GetKhungGioTrong(
             int maBacSi,
             DateTime ngay)
@@ -833,6 +831,193 @@ namespace ClinicBook.Controllers
 
             TempData["SuccessMessage"] =
                 "Cập nhật thông tin lịch hẹn thành công.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // =====================================================
+        // DOI LICH - NHAN VIEN / QUAN TRI
+        // Doi lich = dat lich moi + huy lich cu trong cung mot giao dich.
+        // =====================================================
+
+        private static bool CoTheDoiLich(LichHen lichHen)
+        {
+            return (lichHen.TrangThai == "ChoXacNhan" ||
+                    lichHen.TrangThai == "DaXacNhan") &&
+                   lichHen.ThoiGianBatDau > DateTime.Now;
+        }
+
+        [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
+        [HttpGet]
+        public async Task<IActionResult> DoiLich(int? id)
+        {
+            if (id == null)
+                return NotFound();
+
+            var lichHen = await _context.LichHens
+                .AsNoTracking()
+                .Include(l => l.MaBacSiNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Include(l => l.MaBenhNhanNavigation)
+                    .ThenInclude(b => b.MaTaiKhoanNavigation)
+                .Include(l => l.MaPhongKhamNavigation)
+                .FirstOrDefaultAsync(l => l.MaLichHen == id);
+
+            if (lichHen == null)
+                return NotFound();
+
+            if (!CoTheDoiLich(lichHen))
+            {
+                TempData["ErrorMessage"] =
+                    "Chỉ đổi được lịch đang chờ xác nhận hoặc đã xác nhận và chưa đến giờ khám.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            await LoadBacSiDatLich();
+            return View(lichHen);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DoiLich(
+            int id,
+            int maBacSi,
+            DateTime thoiGianBatDau,
+            string? lyDoKham,
+            string? ghiChu)
+        {
+            var lichCu = await _context.LichHens
+                .AsNoTracking()
+                .FirstOrDefaultAsync(l => l.MaLichHen == id);
+
+            if (lichCu == null)
+                return NotFound();
+
+            if (!CoTheDoiLich(lichCu))
+            {
+                TempData["ErrorMessage"] =
+                    "Chỉ đổi được lịch đang chờ xác nhận hoặc đã xác nhận và chưa đến giờ khám.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            var bacSi = await _context.BacSis
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.MaBacSi == maBacSi && b.TrangThai);
+
+            if (bacSi == null || bacSi.MaPhongKham <= 0)
+            {
+                TempData["ErrorMessage"] =
+                    "Bác sĩ không tồn tại, đang ngừng hoạt động hoặc chưa có phòng khám.";
+
+                return RedirectToAction(nameof(DoiLich), new { id });
+            }
+
+            if (thoiGianBatDau <= DateTime.Now)
+            {
+                TempData["ErrorMessage"] =
+                    "Vui lòng chọn thời gian trong tương lai.";
+
+                return RedirectToAction(nameof(DoiLich), new { id });
+            }
+
+            if (lyDoKham?.Length > 500 || ghiChu?.Length > 500)
+            {
+                TempData["ErrorMessage"] =
+                    "Lý do khám và ghi chú không được vượt quá 500 ký tự.";
+
+                return RedirectToAction(nameof(DoiLich), new { id });
+            }
+
+            int maTaiKhoan = GetMaTaiKhoan();
+
+            // Lấy khung giờ trống TRƯỚC khi mở transaction
+            // (lệnh đọc dùng kết nối riêng, không gắn transaction).
+            List<KhungGio> khungGio;
+
+            try
+            {
+                khungGio = await LayKhungGioTrong(maBacSi, thoiGianBatDau.Date);
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = LayThongBaoLoi(
+                    ex,
+                    "Không thể tải khung giờ trống.");
+
+                return RedirectToAction(nameof(DoiLich), new { id });
+            }
+
+            var khung = khungGio.FirstOrDefault(k => k.BatDau == thoiGianBatDau);
+
+            if (khung == null)
+            {
+                TempData["ErrorMessage"] =
+                    "Khung giờ vừa chọn không còn trống hoặc không hợp lệ. Vui lòng chọn giờ khác.";
+
+                return RedirectToAction(nameof(DoiLich), new { id });
+            }
+
+            string? lyDoMoi = string.IsNullOrWhiteSpace(lyDoKham)
+                ? lichCu.LyDoKham
+                : lyDoKham.Trim();
+
+            string ghiChuMoi = string.IsNullOrWhiteSpace(ghiChu)
+                ? $"Đổi từ lịch hẹn #{id}"
+                : ghiChu.Trim();
+
+            string ghiChuHuy =
+                $"Đổi lịch sang {khung.BatDau:dd/MM/yyyy HH:mm}";
+
+            await using var giaoDich =
+                await _context.Database.BeginTransactionAsync();
+
+            try
+            {
+                // 1. Đặt lịch mới (kiểm tra ca, ngày nghỉ, trùng lịch, khóa).
+                FormattableString datMoi = $@"
+                    EXEC dbo.sp_DatLichKham
+                        @MaBenhNhan={lichCu.MaBenhNhan},
+                        @MaBacSi={bacSi.MaBacSi},
+                        @MaPhongKham={bacSi.MaPhongKham},
+                        @ThoiGianBatDau={khung.BatDau},
+                        @ThoiGianKetThuc={khung.KetThuc},
+                        @LyDoKham={lyDoMoi},
+                        @GhiChu={ghiChuMoi},
+                        @MaTaiKhoan={maTaiKhoan}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(datMoi);
+
+                // 2. Hủy lịch cũ (ghi lịch sử trạng thái).
+                FormattableString huyCu =
+                    $"EXEC dbo.sp_CapNhatTrangThaiLichHen @MaLichHen={id}, @TrangThaiMoi={"DaHuy"}, @MaTaiKhoan={maTaiKhoan}, @GhiChu={ghiChuHuy}";
+
+                await _context.Database.ExecuteSqlInterpolatedAsync(huyCu);
+
+                await giaoDich.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    await giaoDich.RollbackAsync();
+                }
+                catch
+                {
+                    // Stored procedure có thể đã rollback toàn bộ giao dịch.
+                }
+
+                TempData["ErrorMessage"] = LayThongBaoLoi(
+                    ex,
+                    "Không thể đổi lịch. Khung giờ có thể vừa được người khác đặt hoặc lịch cũ không còn đổi được.");
+
+                return RedirectToAction(nameof(DoiLich), new { id });
+            }
+
+            TempData["SuccessMessage"] =
+                "Đổi lịch thành công. Lịch cũ đã hủy, lịch mới đang chờ xác nhận.";
 
             return RedirectToAction(nameof(Index));
         }

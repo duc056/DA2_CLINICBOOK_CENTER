@@ -1,50 +1,51 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace ClinicBook.ViewModels;
 
 public class RegisterViewModel
 {
-    [Required(ErrorMessage = "Vui long nhap ten dang nhap.")]
-    [StringLength(100, MinimumLength = 4, ErrorMessage = "Ten dang nhap phai tu 4 den 100 ky tu.")]
-    [Display(Name = "Ten dang nhap")]
+    [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập.")]
+    [StringLength(100, MinimumLength = 4, ErrorMessage = "Tên đăng nhập phải từ 4 đến 100 ký tự.")]
+    [Display(Name = "Tên đăng nhập")]
     public string TenDangNhap { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui long nhap email.")]
-    [EmailAddress(ErrorMessage = "Email khong dung dinh dang.")]
+    [Required(ErrorMessage = "Vui lòng nhập email.")]
+    [EmailAddress(ErrorMessage = "Email không đúng định dạng.")]
     [StringLength(150)]
     [Display(Name = "Email")]
     public string Email { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui long nhap mat khau.")]
-    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mat khau phai co it nhat 8 ky tu.")]
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có ít nhất 8 ký tự.")]
     [DataType(DataType.Password)]
-    [Display(Name = "Mat khau")]
+    [Display(Name = "Mật khẩu")]
     public string MatKhau { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui long xac nhan mat khau.")]
+    [Required(ErrorMessage = "Vui lòng xác nhận mật khẩu.")]
     [DataType(DataType.Password)]
-    [Compare(nameof(MatKhau), ErrorMessage = "Mat khau xac nhan khong khop.")]
-    [Display(Name = "Xac nhan mat khau")]
+    [Compare(nameof(MatKhau), ErrorMessage = "Mật khẩu xác nhận không khớp.")]
+    [Display(Name = "Xác nhận mật khẩu")]
     public string XacNhanMatKhau { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui long nhap ho ten.")]
+    [Required(ErrorMessage = "Vui lòng nhập họ tên.")]
     [StringLength(150)]
-    [Display(Name = "Ho va ten")]
+    [Display(Name = "Họ và tên")]
     public string HoTen { get; set; } = string.Empty;
 
-    [Phone(ErrorMessage = "So dien thoai khong hop le.")]
+    [Phone(ErrorMessage = "Số điện thoại không hợp lệ.")]
     [StringLength(20)]
-    [Display(Name = "So dien thoai")]
+    [Display(Name = "Số điện thoại")]
     public string? SoDienThoai { get; set; }
 
-    [Display(Name = "Ngay sinh")]
+    [Display(Name = "Ngày sinh")]
     public DateOnly? NgaySinh { get; set; }
 
     [StringLength(10)]
-    [Display(Name = "Gioi tinh")]
+    [Display(Name = "Giới tính")]
     public string? GioiTinh { get; set; }
 
     [StringLength(300)]
-    [Display(Name = "Dia chi")]
+    [Display(Name = "Địa chỉ")]
     public string? DiaChi { get; set; }
 }
+

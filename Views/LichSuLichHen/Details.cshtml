@@ -1,56 +1,75 @@
 ﻿@model ClinicBook.Models.LichSuLichHen
 
 @{
-    ViewData["Title"] = "Details";
+    ViewData["Title"] = "Chi tiết lịch sử lịch hẹn";
 }
 
-<h1>Details</h1>
+<div class="container py-4">
+    <div class="mb-4">
+        <h2 class="fw-bold">Chi tiết lịch sử lịch hẹn</h2>
+        <p class="text-muted">Thông tin ghi nhận thay đổi lịch khám</p>
+    </div>
 
-<div>
-    <h4>LichSuLichHen</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.TrangThaiCu)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.TrangThaiCu)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.TrangThaiMoi)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.TrangThaiMoi)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.ThoiGianThayDoi)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.ThoiGianThayDoi)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.GhiChu)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.GhiChu)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MaLichHenNavigation)
-        </dt>
-        <dd class = "col-sm-10">
-            @(Model.MaLichHenNavigation == null ? "Không có" : Model.MaLichHenNavigation.MaLichHen.ToString())
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MaTaiKhoanNavigation)
-        </dt>
-        <dd class = "col-sm-10">
-            @(Model.MaTaiKhoanNavigation == null ? "Không có" : Model.MaTaiKhoanNavigation.MaTaiKhoan.ToString())
-        </dd>
-    </dl>
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-primary text-white py-3">
+            <strong>Lịch sử #@Model.MaLichSu</strong>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <small class="text-muted">Mã lịch hẹn</small>
+                    <div class="fw-semibold">#@Model.MaLichHen</div>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Người thực hiện</small>
+                    <div class="fw-semibold">
+                        @(Model.MaTaiKhoanNavigation?.HoTen
+                            ?? (Model.MaTaiKhoan.HasValue
+                                ? "Tài khoản #" + Model.MaTaiKhoan
+                                : "Hệ thống"))
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Trạng thái cũ</small>
+                    <div class="fw-semibold">
+                        @(string.IsNullOrWhiteSpace(Model.TrangThaiCu)
+                            ? "Khởi tạo"
+                            : Model.TrangThaiCu)
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Trạng thái mới</small>
+                    <div>
+                        <span class="badge bg-primary fs-6">@Model.TrangThaiMoi</span>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <small class="text-muted">Thời gian thay đổi</small>
+                    <div class="fw-semibold">
+                        @Model.ThoiGianThayDoi.ToString("dd/MM/yyyy HH:mm:ss")
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <small class="text-muted">Ghi chú</small>
+                    <div class="border rounded p-3 mt-1">
+                        @(string.IsNullOrWhiteSpace(Model.GhiChu)
+                            ? "Không có ghi chú"
+                            : Model.GhiChu)
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-footer bg-white p-3">
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                Quay lại danh sách
+            </a>
+        </div>
+    </div>
 </div>
-<div>
-    <a asp-action="Edit" asp-route-id="@Model?.MaLichSu">Edit</a> |
-    <a asp-action="Index">Back to List</a>
-</div>
-
-

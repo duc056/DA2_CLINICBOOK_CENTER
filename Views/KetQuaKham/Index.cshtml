@@ -90,15 +90,8 @@
                                             : item.LoiDan)
                                     </td>
                                     <td>
-                                        @if (item.NgayKham != null)
-                                        {
-                                            @item.NgayKham.ToString("dd/MM/yyyy")
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">—</span>
-                                        }
-                                    </td>
+    @item.NgayKham.ToString("dd/MM/yyyy")
+</td>
                                     <td>
                                         @(item.MaBacSiNavigation?.MaTaiKhoanNavigation?.HoTen
                                             ?? ("Bác sĩ #" + item.MaBacSi))

@@ -163,12 +163,20 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGFzaGJvYXJkXE5oYW5WaWVuLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
+[C:/1.CNTT/TTDA/ClinicBook/Views/DoiMatKhau/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRG9pTWF0S2hhdVxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [C:/1.CNTT/TTDA/ClinicBook/Views/Home/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [C:/1.CNTT/TTDA/ClinicBook/Views/Home/Privacy.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9tZVxQcml2YWN5LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/1.CNTT/TTDA/ClinicBook/Views/HoSoCaNhan/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcSG9Tb0NhTmhhblxJbmRleC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [C:/1.CNTT/TTDA/ClinicBook/Views/KetQuaKham/Create.cshtml]
@@ -205,6 +213,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [C:/1.CNTT/TTDA/ClinicBook/Views/LichHen/Details.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGljaEhlblxEZXRhaWxzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/1.CNTT/TTDA/ClinicBook/Views/LichHen/DoiLich.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcTGljaEhlblxEb2lMaWNoLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [C:/1.CNTT/TTDA/ClinicBook/Views/LichHen/Edit.cshtml]
@@ -329,6 +341,10 @@ build_metadata.AdditionalFiles.CssScope =
 
 [C:/1.CNTT/TTDA/ClinicBook/Views/_ViewStart.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcX1ZpZXdTdGFydC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/1.CNTT/TTDA/ClinicBook/_Layout.cshtml]
+build_metadata.AdditionalFiles.TargetPath = X0xheW91dC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [C:/1.CNTT/TTDA/ClinicBook/Views/Shared/_Layout.cshtml]

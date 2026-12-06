@@ -1,67 +1,102 @@
 ﻿@model IEnumerable<ClinicBook.Models.LichSuLichHen>
 
 @{
-    ViewData["Title"] = "Index";
+    ViewData["Title"] = "Lịch sử lịch hẹn";
 }
 
-<h1>Index</h1>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Lịch sử lịch hẹn</h2>
+            <p class="text-muted mb-0">Theo dõi quá trình thay đổi trạng thái lịch khám</p>
+        </div>
+        <span class="badge bg-primary fs-6">
+            @(Model?.Count() ?? 0) bản ghi
+        </span>
+    </div>
 
-<p>
-    <a asp-action="Create">Create New</a>
-</p>
-<table class="table">
-    <thead>
-        <tr>
-            <th>
-                @Html.DisplayNameFor(model => model.TrangThaiCu)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.TrangThaiMoi)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.ThoiGianThayDoi)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.GhiChu)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.MaLichHenNavigation)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.MaTaiKhoanNavigation)
-            </th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-@foreach (var item in Model) {
-        <tr>
-            <td>
-                @Html.DisplayFor(modelItem => item.TrangThaiCu)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.TrangThaiMoi)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.ThoiGianThayDoi)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.GhiChu)
-            </td>
-            <td>
-                @(item.MaLichHenNavigation == null ? "Không có" : item.MaLichHenNavigation.MaLichHen.ToString())
-            </td>
-            <td>
-                @(item.MaTaiKhoanNavigation == null ? "Không có" : item.MaTaiKhoanNavigation.MaTaiKhoan.ToString())
-            </td>
-            <td>
-                <a asp-action="Edit" asp-route-id="@item.MaLichSu">Edit</a> |
-                <a asp-action="Details" asp-route-id="@item.MaLichSu">Details</a> |
-                <a asp-action="Delete" asp-route-id="@item.MaLichSu">Delete</a>
-            </td>
-        </tr>
-}
-    </tbody>
-</table>
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            @if (Model == null || !Model.Any())
+            {
+                <div class="text-center py-5">
+                    <h5 class="text-muted">Chưa có lịch sử lịch hẹn</h5>
+                    <p class="text-muted mb-0">Các thay đổi lịch hẹn sẽ được ghi nhận tại đây.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã lịch sử</th>
+                                <th>Mã lịch hẹn</th>
+                                <th>Trạng thái cũ</th>
+                                <th>Trạng thái mới</th>
+                                <th>Người thực hiện</th>
+                                <th>Thời gian</th>
+                                <th>Ghi chú</th>
+                                <th class="text-center">Chi tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.OrderByDescending(x => x.ThoiGianThayDoi))
+                            {
+                                var trangThai = item.TrangThaiMoi ?? "";
 
+                                var mauTrangThai = trangThai.Contains("Huy")
+                                    ? "bg-danger"
+                                    : trangThai.Contains("HoanThanh")
+                                        ? "bg-success"
+                                        : trangThai.Contains("XacNhan")
+                                            ? "bg-primary"
+                                            : "bg-warning text-dark";
 
+                                <tr>
+                                    <td class="fw-semibold">#@item.MaLichSu</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">
+                                            #@item.MaLichHen
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @(string.IsNullOrWhiteSpace(item.TrangThaiCu)
+                                            ? "Khởi tạo"
+                                            : item.TrangThaiCu)
+                                    </td>
+                                    <td>
+                                        <span class="badge @mauTrangThai">
+                                            @item.TrangThaiMoi
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @(item.MaTaiKhoanNavigation?.HoTen
+                                            ?? (item.MaTaiKhoan.HasValue
+                                                ? "Tài khoản #" + item.MaTaiKhoan
+                                                : "Hệ thống"))
+                                    </td>
+                                    <td>
+                                        @item.ThoiGianThayDoi.ToString("dd/MM/yyyy HH:mm")
+                                    </td>
+                                    <td>
+                                        @(string.IsNullOrWhiteSpace(item.GhiChu)
+                                            ? "—"
+                                            : item.GhiChu)
+                                    </td>
+                                    <td class="text-center">
+                                        <a asp-action="Details"
+                                           asp-route-id="@item.MaLichSu"
+                                           class="btn btn-sm btn-outline-primary">
+                                            Xem
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

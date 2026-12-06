@@ -1,20 +1,21 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace ClinicBook.ViewModels;
 
 public class LoginViewModel
 {
-    [Required(ErrorMessage = "Vui long nhap ten dang nhap")]
-    [Display(Name = "Ten dang nhap")]
+    [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập")]
+    [Display(Name = "Tên đăng nhập")]
     public string TenDangNhap { get; set; } = "";
 
-    [Required(ErrorMessage = "Vui long nhap mat khau")]
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu")]
     [DataType(DataType.Password)]
-    [Display(Name = "Mat khau")]
+    [Display(Name = "Mật khẩu")]
     public string MatKhau { get; set; } = "";
 
-    [Display(Name = "Ghi nho dang nhap")]
+    [Display(Name = "Ghi nhớ đăng nhập")]
     public bool GhiNhoDangNhap { get; set; }
 
     public string? ReturnUrl { get; set; }
 }
+

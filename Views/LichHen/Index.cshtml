@@ -1,4 +1,4 @@
-﻿
+
 @model IEnumerable<ClinicBook.Models.LichHen>
 
 @using Microsoft.AspNetCore.Mvc.Rendering
@@ -286,6 +286,16 @@
                                                    class="btn btn-sm btn-outline-primary">
                                                     Sửa
                                                 </a>
+
+                                                @if ((item.TrangThai == "ChoXacNhan" || item.TrangThai == "DaXacNhan")
+                                                     && item.ThoiGianBatDau > DateTime.Now)
+                                                {
+                                                    <a asp-action="DoiLich"
+                                                       asp-route-id="@item.MaLichHen"
+                                                       class="btn btn-sm btn-outline-warning">
+                                                        Đổi lịch
+                                                    </a>
+                                                }
 
                                                 @if (item.TrangThai != "DaHuy")
                                                 {
@@ -614,3 +624,4 @@
         }
     </script>
 }
+

@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -104,7 +104,7 @@ namespace ClinicBook.Controllers
         public IActionResult Create()
         {
             LoadDropdowns();
-            return View();
+            return View(new CaLamViec { ThoiLuongKham = 30, TrangThai = true });
         }
 
         [HttpPost]
@@ -114,6 +114,16 @@ namespace ClinicBook.Controllers
             [Bind("MaBacSi,ThuTrongTuan,GioBatDau,GioKetThuc,ThoiLuongKham,TrangThai")]
             CaLamViec caLamViec)
         {
+            if (caLamViec.GioBatDau >= caLamViec.GioKetThuc)
+            {
+                ModelState.AddModelError(
+                    "",
+                    $"Hệ thống nhận giờ bắt đầu: {caLamViec.GioBatDau:HH:mm}; giờ kết thúc: {caLamViec.GioKetThuc:HH:mm}. Giờ bắt đầu phải nhỏ hơn giờ kết thúc."
+                );
+            }
+
+            await KiemTraCaLamViecAsync(caLamViec);
+
             if (ModelState.IsValid)
             {
                 _context.CaLamViecs.Add(caLamViec);
@@ -124,7 +134,6 @@ namespace ClinicBook.Controllers
             LoadDropdowns(caLamViec.MaBacSi);
             return View(caLamViec);
         }
-
         [Authorize(Roles = "QuanTriVien")]
         public async Task<IActionResult> Edit(int? id)
         {
@@ -150,6 +159,15 @@ namespace ClinicBook.Controllers
         {
             if (id != model.MaCaLamViec)
                 return NotFound();
+
+            if (model.GioBatDau >= model.GioKetThuc)
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Giờ bắt đầu phải nhỏ hơn giờ kết thúc.");
+            }
+
+            await KiemTraCaLamViecAsync(model, model.MaCaLamViec);
 
             if (!ModelState.IsValid)
             {
@@ -206,6 +224,53 @@ namespace ClinicBook.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Kiểm tra thứ, thời lượng khám và chặn ca chồng lấn ca khác
+        // của cùng bác sĩ trong cùng thứ (chỉ xét các ca đang hoạt động).
+        private async Task KiemTraCaLamViecAsync(CaLamViec ca, int? boQuaMaCa = null)
+        {
+            if (ca.ThuTrongTuan < 1 || ca.ThuTrongTuan > 7)
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Thứ trong tuần phải từ 1 (Thứ Hai) đến 7 (Chủ Nhật).");
+            }
+
+            // Lỗi thứ tự giờ đã được báo ở nơi gọi.
+            if (ca.GioBatDau >= ca.GioKetThuc)
+                return;
+
+            if (ca.ThoiLuongKham <= 0)
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Thời lượng khám phải lớn hơn 0 phút.");
+            }
+            else if (ca.ThoiLuongKham > (ca.GioKetThuc - ca.GioBatDau).TotalMinutes)
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Thời lượng khám dài hơn toàn bộ ca làm việc.");
+            }
+
+            if (!ca.TrangThai)
+                return;
+
+            bool trungCa = await _context.CaLamViecs.AnyAsync(x =>
+                x.MaBacSi == ca.MaBacSi &&
+                x.ThuTrongTuan == ca.ThuTrongTuan &&
+                x.TrangThai &&
+                (boQuaMaCa == null || x.MaCaLamViec != boQuaMaCa.Value) &&
+                ca.GioBatDau < x.GioKetThuc &&
+                ca.GioKetThuc > x.GioBatDau);
+
+            if (trungCa)
+            {
+                ModelState.AddModelError(
+                    "",
+                    "Ca làm việc bị chồng lấn với ca đã có của bác sĩ trong cùng thứ.");
+            }
+        }
+
         private void LoadDropdowns(int? maBacSi = null)
         {
             var danhSachBacSi = _context.BacSis
@@ -215,7 +280,7 @@ namespace ClinicBook.Controllers
                     b.MaBacSi,
                     TenHienThi = b.MaTaiKhoanNavigation != null
                         ? b.MaTaiKhoanNavigation.HoTen
-                        : "Bac si " + b.MaBacSi
+                        : "Bác sĩ " + b.MaBacSi
                 })
                 .ToList();
 
@@ -227,3 +292,5 @@ namespace ClinicBook.Controllers
         }
     }
 }
+
+
