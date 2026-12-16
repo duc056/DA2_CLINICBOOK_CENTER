@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ClinicBook.Models.CaLamViec>
+@model IEnumerable<ClinicBook.Models.CaLamViec>
 
 @{
     ViewData["Title"] = "Quản lý ca làm việc";
@@ -45,7 +45,7 @@
                     <th>Giờ kết thúc</th>
                     <th>Thời lượng khám</th>
                     <th>Trạng thái</th>
-                    <th style="width: 190px;">Thao tác</th>
+                    <th class="text-end">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
@@ -71,14 +71,12 @@
                                     <span class="badge bg-secondary">Ngừng hoạt động</span>
                                 }
                             </td>
-                            <td>
-                                <a asp-action="Details" asp-route-id="@item.MaCaLamViec" class="btn btn-sm btn-info text-white">Chi tiết</a>
+                            <td class="cb-actions-td"><div class="cb-actions"><a asp-action="Details" asp-route-id="@item.MaCaLamViec" class="cb-act cb-act-view" title="Chi tiết" aria-label="Chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a>
                                 @if (User.IsInRole("QuanTriVien"))
                                 {
-                                    <a asp-action="Edit" asp-route-id="@item.MaCaLamViec" class="btn btn-sm btn-warning">Sửa</a>
-                                    <a asp-action="Delete" asp-route-id="@item.MaCaLamViec" class="btn btn-sm btn-danger">Xóa</a>
-                                }
-                            </td>
+                                    <a asp-action="Edit" asp-route-id="@item.MaCaLamViec" class="cb-act cb-act-edit" title="Sửa" aria-label="Sửa"><svg class="cb-ic"><use href="#i-pencil"/></svg></a>
+                                    <a asp-action="Delete" asp-route-id="@item.MaCaLamViec" class="cb-act cb-act-del" title="Xóa" aria-label="Xóa"><svg class="cb-ic"><use href="#i-trash"/></svg></a>
+                                }</div></td>
                         </tr>
                     }
                 }
@@ -114,3 +112,4 @@
         </nav>
     }
 </div>
+

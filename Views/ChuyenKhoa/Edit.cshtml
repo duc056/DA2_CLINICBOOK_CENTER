@@ -1,42 +1,38 @@
 @model ClinicBook.Models.ChuyenKhoa
 
 @{
-    ViewData["Title"] = "Edit";
+    ViewData["Title"] = "Cập nhật chuyên khoa";
 }
 
-<h1>Edit</h1>
-
-<h4>ChuyenKhoa</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Edit">
+<div class="container py-2" style="max-width:720px">
+    <div class="card">
+        <div class="card-header"><h5 class="mb-0">Cập nhật chuyên khoa</h5></div>
+        <div class="card-body">
+            <form asp-action="Edit" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <input type="hidden" asp-for="MaChuyenKhoa" />
-            <div class="form-group">
-                <label asp-for="TenChuyenKhoa" class="control-label"></label>
+            <div class="mb-3">
+                <label asp-for="TenChuyenKhoa" class="form-label">Tên chuyên khoa</label>
                 <input asp-for="TenChuyenKhoa" class="form-control" />
                 <span asp-validation-for="TenChuyenKhoa" class="text-danger"></span>
             </div>
-            <div class="form-group">
-                <label asp-for="MoTa" class="control-label"></label>
+            <div class="mb-3">
+                <label asp-for="MoTa" class="form-label">Mô tả</label>
                 <input asp-for="MoTa" class="form-control" />
                 <span asp-validation-for="MoTa" class="text-danger"></span>
             </div>
-            <div class="form-group form-check">
+            <div class="form-check mb-3">
                 <label class="form-check-label">
-                    <input class="form-check-input" asp-for="TrangThai" /> @Html.DisplayNameFor(model => model.TrangThai)
+                    <input class="form-check-input" asp-for="TrangThai" /> Đang hoạt động
                 </label>
             </div>
-            <div class="form-group">
-                <input type="submit" value="Save" class="btn btn-primary" />
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">Lưu</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
             </div>
         </form>
+        </div>
     </div>
-</div>
-
-<div>
-    <a asp-action="Index">Back to List</a>
 </div>
 
 @section Scripts {

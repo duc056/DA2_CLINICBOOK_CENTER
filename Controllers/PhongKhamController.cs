@@ -1,4 +1,4 @@
-﻿using ClinicBook.Data;
+using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -75,7 +75,7 @@ namespace ClinicBook.Controllers
         [Authorize(Roles = "QuanTriVien")]
         public IActionResult Create()
         {
-            return View();
+            return View(new PhongKham { TrangThai = true });
         }
 
         [HttpPost]

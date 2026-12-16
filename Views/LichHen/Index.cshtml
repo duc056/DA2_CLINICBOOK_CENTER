@@ -34,13 +34,13 @@
         @if (laBenhNhan)
         {
             <a asp-action="DatLich" class="btn btn-primary">
-                <i class="bi bi-calendar-plus"></i> Đặt lịch khám
+                Đặt lịch khám
             </a>
         }
         else if (coQuyenQuanLy)
         {
             <a asp-action="Create" class="btn btn-primary">
-                <i class="bi bi-plus-circle"></i> Tạo lịch hẹn
+                Tạo lịch hẹn
             </a>
         }
     </div>
@@ -83,7 +83,7 @@
     {
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-white fw-bold">
-                <i class="bi bi-funnel"></i> Tìm kiếm và lọc lịch hẹn
+                Tìm kiếm và lọc lịch hẹn
             </div>
 
             <div class="card-body">
@@ -162,11 +162,11 @@
 
                         <div class="col-md-6 col-lg-9 d-flex align-items-end gap-2">
                             <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-search"></i> Tìm kiếm
+                                Tìm kiếm
                             </button>
 
                             <a asp-action="Index" class="btn btn-outline-secondary">
-                                <i class="bi bi-arrow-counterclockwise"></i> Làm mới
+                                Làm mới
                             </a>
                         </div>
 
@@ -204,7 +204,7 @@
                             <th>Phòng khám</th>
                             <th>Trạng thái</th>
                             <th>Ngày đặt</th>
-                            <th style="min-width:150px">Thao tác</th>
+                            <th class="text-end">Thao tác</th>
                         </tr>
                     </thead>
 
@@ -270,41 +270,23 @@
 
                                     <td>@item.NgayDat.ToString("dd/MM/yyyy HH:mm")</td>
 
-                                    <td>
-                                        <div class="d-flex flex-wrap gap-1">
+                                    <td class="cb-actions-td"><div class="cb-actions"><div class="cb-contents">
 
-                                            <a asp-action="Details"
-                                               asp-route-id="@item.MaLichHen"
-                                               class="btn btn-sm btn-outline-info">
-                                                Chi tiết
-                                            </a>
+                                            <a asp-action="Details" asp-route-id="@item.MaLichHen" class="cb-act cb-act-view" title="Chi tiết" aria-label="Chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a>
 
                                             @if (coQuyenQuanLy)
                                             {
-                                                <a asp-action="Edit"
-                                                   asp-route-id="@item.MaLichHen"
-                                                   class="btn btn-sm btn-outline-primary">
-                                                    Sửa
-                                                </a>
+                                                <a asp-action="Edit" asp-route-id="@item.MaLichHen" class="cb-act cb-act-edit" title="Sửa" aria-label="Sửa"><svg class="cb-ic"><use href="#i-pencil"/></svg></a>
 
                                                 @if ((item.TrangThai == "ChoXacNhan" || item.TrangThai == "DaXacNhan")
                                                      && item.ThoiGianBatDau > DateTime.Now)
                                                 {
-                                                    <a asp-action="DoiLich"
-                                                       asp-route-id="@item.MaLichHen"
-                                                       class="btn btn-sm btn-outline-warning">
-                                                        Đổi lịch
-                                                    </a>
+                                                    <a asp-action="DoiLich" asp-route-id="@item.MaLichHen" class="cb-act cb-act-swap" title="Đổi lịch" aria-label="Đổi lịch"><svg class="cb-ic"><use href="#i-swap"/></svg></a>
                                                 }
 
                                                 @if (item.TrangThai != "DaHuy")
                                                 {
-                                                    <button type="button"
-                                                            class="btn btn-sm btn-outline-success btn-mo-trang-thai"
-                                                            data-id="@item.MaLichHen"
-                                                            data-trang-thai="@item.TrangThai">
-                                                        Trạng thái
-                                                    </button>
+                                                    <button type="button" data-id="@item.MaLichHen" data-trang-thai="@item.TrangThai" class="cb-act cb-act-ok btn-mo-trang-thai" title="Đổi trạng thái" aria-label="Đổi trạng thái"><svg class="cb-ic"><use href="#i-check"/></svg></button>
                                                 }
                                             }
 
@@ -322,14 +304,11 @@
                                                            name="id"
                                                            value="@item.MaLichHen" />
 
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                        Hủy lịch
-                                                    </button>
+                                                    <button type="submit" class="cb-act cb-act-del" title="Hủy lịch" aria-label="Hủy lịch"><svg class="cb-ic"><use href="#i-x"/></svg></button>
                                                 </form>
                                             }
 
-                                        </div>
-                                    </td>
+                                        </div></div></td>
                                 </tr>
                             }
                         }

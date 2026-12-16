@@ -1,4 +1,4 @@
-﻿
+
 using System.Data;
 using System.Security.Claims;
 using ClinicBook.Data;
@@ -351,10 +351,17 @@ namespace ClinicBook.Controllers
                     // Giao dịch có thể đã được SQL Server rollback.
                 }
 
+                // Chi tiết lỗi chỉ ghi log; chỉ hiển thị thông báo nghiệp vụ của stored procedure.
+                HttpContext.RequestServices
+                    .GetRequiredService<ILogger<KetQuaKhamController>>()
+                    .LogError(ex, "Lỗi lưu kết quả khám.");
+
                 ModelState.AddModelError(
                     "",
-                    "Lỗi lưu kết quả khám: " +
-                    ex.GetBaseException().Message);
+                    ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException loiSql &&
+                    loiSql.Number >= 50000
+                        ? loiSql.Message
+                        : "Không thể lưu kết quả khám. Vui lòng thử lại hoặc liên hệ quản trị viên.");
             }
 
             await LoadDropdowns(
@@ -499,3 +506,4 @@ namespace ClinicBook.Controllers
         }
     }
 }
+

@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ClinicBook.Models.BenhNhan>
+@model IEnumerable<ClinicBook.Models.BenhNhan>
 
 @{
     ViewData["Title"] = "Quản lý bệnh nhân";
@@ -55,7 +55,7 @@
                     <th>Giới tính</th>
                     <th>Địa chỉ</th>
                     <th>Ngày tạo</th>
-                    <th>Thao tác</th>
+                    <th class="text-end">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
@@ -72,21 +72,13 @@
                             <td>@(item.GioiTinh ?? "Chưa cập nhật")</td>
                             <td>@(item.DiaChi ?? "Chưa cập nhật")</td>
                             <td>@item.NgayTao.ToString("dd/MM/yyyy")</td>
-                            <td>
-                                <a asp-action="Details"
-                                   asp-route-id="@item.MaBenhNhan"
-                                   class="btn btn-sm btn-info text-white">Chi tiết</a>
+                            <td class="cb-actions-td"><div class="cb-actions"><a asp-action="Details" asp-route-id="@item.MaBenhNhan" class="cb-act cb-act-view" title="Chi tiết" aria-label="Chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a>
 
                                 @if (!laBenhNhan)
                                 {
-                                    <a asp-action="Edit"
-                                       asp-route-id="@item.MaBenhNhan"
-                                       class="btn btn-sm btn-warning">Sửa</a>
-                                    <a asp-action="Delete"
-                                       asp-route-id="@item.MaBenhNhan"
-                                       class="btn btn-sm btn-danger">Xóa</a>
-                                }
-                            </td>
+                                    <a asp-action="Edit" asp-route-id="@item.MaBenhNhan" class="cb-act cb-act-edit" title="Sửa" aria-label="Sửa"><svg class="cb-ic"><use href="#i-pencil"/></svg></a>
+                                    <a asp-action="Delete" asp-route-id="@item.MaBenhNhan" class="cb-act cb-act-del" title="Xóa" aria-label="Xóa"><svg class="cb-ic"><use href="#i-trash"/></svg></a>
+                                }</div></td>
                         </tr>
                     }
                 }
@@ -133,3 +125,4 @@
         </nav>
     }
 </div>
+

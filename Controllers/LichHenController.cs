@@ -52,12 +52,14 @@ namespace ClinicBook.Controllers
 
         private string LayThongBaoLoi(Exception ex, string thongBaoMacDinh)
         {
+            // Chi tiết lỗi chỉ ghi vào log, không hiển thị cho người dùng.
             _logger.LogError(ex, "Lỗi xử lý lịch hẹn.");
 
-            if (_env.IsDevelopment())
+            // Chỉ hiển thị thông báo nghiệp vụ do stored procedure chủ động THROW (mã >= 50000).
+            if (ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException loiSql &&
+                loiSql.Number >= 50000)
             {
-                return thongBaoMacDinh + " Chi tiết: " +
-                       ex.GetBaseException().Message;
+                return loiSql.Message;
             }
 
             return thongBaoMacDinh;

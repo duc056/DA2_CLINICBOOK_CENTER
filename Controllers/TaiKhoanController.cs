@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ClinicBook.Data;
 using ClinicBook.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -78,7 +78,7 @@ namespace ClinicBook.Controllers
         public IActionResult Create()
         {
             LoadRoles();
-            return View();
+            return View(new TaiKhoan { TrangThai = true });
         }
 
         [HttpPost]
@@ -266,6 +266,7 @@ namespace ClinicBook.Controllers
         }
     }
 }
+
 
 
 

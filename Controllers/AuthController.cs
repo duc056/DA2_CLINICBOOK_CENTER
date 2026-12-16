@@ -13,6 +13,11 @@ namespace ClinicBook.Controllers;
 
 public class AuthController : Controller
 {
+    private static string? _hashGia;
+
+    private const string ThongBaoDangKyKhongHopLe =
+        "Không thể tạo tài khoản với thông tin này. Vui lòng kiểm tra lại hoặc dùng thông tin khác.";
+
     private readonly ClinicBookContext _context;
     private readonly IPasswordHasher<TaiKhoan> _passwordHasher;
 
@@ -46,19 +51,22 @@ public class AuthController : Controller
             .Include(t => t.MaVaiTroNavigation)
             .FirstOrDefaultAsync(t => t.TenDangNhap == model.TenDangNhap);
 
-        if (taiKhoan == null || !taiKhoan.TrangThai)
-        {
-            ModelState.AddModelError("", "Tài khoản không tồn tại hoặc đã bị khóa.");
-            return View(model);
-        }
+        // Một thông báo chung cho mọi trường hợp để không lộ tài khoản có tồn tại hay không.
+        // Luôn băm một lần để thời gian phản hồi cũng không tiết lộ điều đó.
+        var nguoiDung = taiKhoan ?? new TaiKhoan();
+        var hashXacThuc = taiKhoan?.MatKhauHash
+            ?? (_hashGia ??= _passwordHasher.HashPassword(
+                   new TaiKhoan(), Guid.NewGuid().ToString("N")));
 
         var result = _passwordHasher.VerifyHashedPassword(
-            taiKhoan,
-            taiKhoan.MatKhauHash,
+            nguoiDung,
+            hashXacThuc,
             model.MatKhau
         );
 
-        if (result == PasswordVerificationResult.Failed)
+        if (taiKhoan == null ||
+            !taiKhoan.TrangThai ||
+            result == PasswordVerificationResult.Failed)
         {
             ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng.");
             return View(model);
@@ -146,11 +154,9 @@ public class AuthController : Controller
         var tenDangNhap = model.TenDangNhap.Trim();
         var email = model.Email.Trim();
 
-        if (await _context.TaiKhoans.AnyAsync(x => x.TenDangNhap == tenDangNhap))
-            ModelState.AddModelError(nameof(model.TenDangNhap), "Tên đăng nhập đã được sử dụng.");
-
-        if (await _context.TaiKhoans.AnyAsync(x => x.Email == email))
-            ModelState.AddModelError(nameof(model.Email), "Email đã được sử dụng.");
+        // Thông báo chung, không cho biết tên đăng nhập hay email nào đã tồn tại.
+        if (await _context.TaiKhoans.AnyAsync(x => x.TenDangNhap == tenDangNhap || x.Email == email))
+            ModelState.AddModelError(string.Empty, ThongBaoDangKyKhongHopLe);
 
         if (!ModelState.IsValid)
             return View(model);
@@ -160,7 +166,7 @@ public class AuthController : Controller
 
         if (vaiTroBenhNhan == null)
         {
-            ModelState.AddModelError(string.Empty, "Hệ thống chưa cấu hình vai trò BenhNhan.");
+            ModelState.AddModelError(string.Empty, "Chưa thể đăng ký tài khoản lúc này. Vui lòng liên hệ quản trị viên.");
             return View(model);
         }
 
@@ -198,7 +204,7 @@ public class AuthController : Controller
         catch (DbUpdateException)
         {
             ModelState.AddModelError(string.Empty,
-                "Không thể tạo tài khoản. Tên đăng nhập hoặc email có thể đã tồn tại.");
+                ThongBaoDangKyKhongHopLe);
             return View(model);
         }
 

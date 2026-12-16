@@ -1,54 +1,31 @@
 @model ClinicBook.Models.PhongKham
 
 @{
-    ViewData["Title"] = "Details";
+    ViewData["Title"] = "Chi tiết phòng khám";
 }
 
-<h1>Details</h1>
-
-<div>
-    <h4>PhongKham</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.TenPhongKham)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.TenPhongKham)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.DiaChi)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.DiaChi)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.SoDienThoai)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.SoDienThoai)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.Email)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.Email)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MoTa)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.MoTa)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.TrangThai)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.TrangThai)
-        </dd>
-    </dl>
-</div>
-<div>
-    <a asp-action="Edit" asp-route-id="@Model?.MaPhongKham">Edit</a> |
-    <a asp-action="Index">Back to List</a>
+<div class="container py-2" style="max-width:820px">
+    <div class="card">
+        <div class="card-header"><h5 class="mb-0">Chi tiết phòng khám</h5></div>
+        <div class="card-body">
+            <dl class="row cb-dl mb-0">
+                <dt class="col-sm-4">Tên phòng khám</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.TenPhongKham)</dd>
+                <dt class="col-sm-4">Địa chỉ</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.DiaChi)</dd>
+                <dt class="col-sm-4">Số điện thoại</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.SoDienThoai)</dd>
+                <dt class="col-sm-4">Email</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.Email)</dd>
+                <dt class="col-sm-4">Mô tả</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.MoTa)</dd>
+                <dt class="col-sm-4">Trạng thái</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.TrangThai)</dd>
+            </dl>
+        </div>
+        <div class="card-footer bg-white d-flex gap-2">
+            <a asp-action="Edit" asp-route-id="@Model?.MaPhongKham" class="btn btn-primary">Sửa</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại danh sách</a>
+        </div>
+    </div>
 </div>

@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ClinicBook.Models.BacSi>
+@model IEnumerable<ClinicBook.Models.BacSi>
 @if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show">
@@ -82,7 +82,7 @@
                         <th>Kinh nghiệm</th>
                         <th>Phòng khám</th>
                         <th>Trạng thái</th>
-                        <th class="text-center">Thao tác</th>
+                        <th class="text-end">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -120,29 +120,15 @@
                                         <span class="badge bg-secondary">Ngừng hoạt động</span>
                                     }
                                 </td>
-                                <td class="text-center">
-                                    <div class="btn-group btn-group-sm">
-                                        <a asp-action="Details"
-                                           asp-route-id="@item.MaBacSi"
-                                           class="btn btn-outline-info">
-                                            Chi tiết
-                                        </a>
+                                <td class="cb-actions-td"><div class="cb-actions"><div class="cb-contents">
+                                        <a asp-action="Details" asp-route-id="@item.MaBacSi" class="cb-act cb-act-view" title="Chi tiết" aria-label="Chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a>
 
                                         @if (User.IsInRole("QuanTriVien"))
                                         {
-                                            <a asp-action="Edit"
-                                               asp-route-id="@item.MaBacSi"
-                                               class="btn btn-outline-primary">
-                                                Sửa
-                                            </a>
-                                            <a asp-action="Delete"
-                                               asp-route-id="@item.MaBacSi"
-                                               class="btn btn-outline-danger">
-                                                Xóa
-                                            </a>
+                                            <a asp-action="Edit" asp-route-id="@item.MaBacSi" class="cb-act cb-act-edit" title="Sửa" aria-label="Sửa"><svg class="cb-ic"><use href="#i-pencil"/></svg></a>
+                                            <a asp-action="Delete" asp-route-id="@item.MaBacSi" class="cb-act cb-act-del" title="Xóa" aria-label="Xóa"><svg class="cb-ic"><use href="#i-trash"/></svg></a>
                                         }
-                                    </div>
-                                </td>
+                                    </div></div></td>
                             </tr>
                             stt++;
                         }
@@ -197,3 +183,4 @@
         </nav>
     }
 </div>
+

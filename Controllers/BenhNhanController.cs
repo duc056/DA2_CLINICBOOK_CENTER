@@ -218,10 +218,25 @@ namespace ClinicBook.Controllers
 
         private void LoadDropdowns(int? maTaiKhoan = null)
         {
+            // Chỉ liệt kê tài khoản bệnh nhân chưa có hồ sơ (và tài khoản đang sửa).
+            var daCoHoSo = _context.BenhNhans.Select(x => x.MaTaiKhoan);
+
+            var taiKhoans = _context.TaiKhoans
+                .Where(t => t.MaVaiTroNavigation.TenVaiTro == "BenhNhan" &&
+                            (!daCoHoSo.Contains(t.MaTaiKhoan) ||
+                             t.MaTaiKhoan == maTaiKhoan))
+                .OrderBy(t => t.HoTen)
+                .Select(t => new
+                {
+                    t.MaTaiKhoan,
+                    Ten = t.HoTen + " (" + t.TenDangNhap + ")"
+                })
+                .ToList();
+
             ViewData["MaTaiKhoan"] = new SelectList(
-                _context.TaiKhoans,
+                taiKhoans,
                 "MaTaiKhoan",
-                "MaTaiKhoan",
+                "Ten",
                 maTaiKhoan);
         }
     }

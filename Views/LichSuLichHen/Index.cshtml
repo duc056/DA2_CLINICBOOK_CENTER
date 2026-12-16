@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ClinicBook.Models.LichSuLichHen>
+@model IEnumerable<ClinicBook.Models.LichSuLichHen>
 
 @{
     ViewData["Title"] = "Lịch sử lịch hẹn";
@@ -37,7 +37,7 @@
                                 <th>Người thực hiện</th>
                                 <th>Thời gian</th>
                                 <th>Ghi chú</th>
-                                <th class="text-center">Chi tiết</th>
+                                <th class="text-end">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -84,13 +84,7 @@
                                             ? "—"
                                             : item.GhiChu)
                                     </td>
-                                    <td class="text-center">
-                                        <a asp-action="Details"
-                                           asp-route-id="@item.MaLichSu"
-                                           class="btn btn-sm btn-outline-primary">
-                                            Xem
-                                        </a>
-                                    </td>
+                                    <td class="cb-actions-td"><div class="cb-actions"><a asp-action="Details" asp-route-id="@item.MaLichSu" class="cb-act cb-act-view" title="Xem chi tiết" aria-label="Xem chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a></div></td>
                                 </tr>
                             }
                         </tbody>
@@ -100,3 +94,4 @@
         </div>
     </div>
 </div>
+

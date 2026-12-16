@@ -1,54 +1,31 @@
 @model ClinicBook.Models.BacSi
 
 @{
-    ViewData["Title"] = "Details";
+    ViewData["Title"] = "Chi tiết bác sĩ";
 }
 
-<h1>Details</h1>
-
-<div>
-    <h4>BacSi</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.HocVi)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.HocVi)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.KinhNghiem)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.KinhNghiem)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.GioiThieu)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.GioiThieu)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.TrangThai)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.TrangThai)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MaPhongKhamNavigation)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.MaPhongKhamNavigation.MaPhongKham)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MaTaiKhoanNavigation)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.MaTaiKhoanNavigation.MaTaiKhoan)
-        </dd>
-    </dl>
-</div>
-<div>
-    <a asp-action="Edit" asp-route-id="@Model?.MaBacSi">Edit</a> |
-    <a asp-action="Index">Back to List</a>
+<div class="container py-2" style="max-width:820px">
+    <div class="card">
+        <div class="card-header"><h5 class="mb-0">Chi tiết bác sĩ</h5></div>
+        <div class="card-body">
+            <dl class="row cb-dl mb-0">
+                <dt class="col-sm-4">Học vị</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.HocVi)</dd>
+                <dt class="col-sm-4">Số năm kinh nghiệm</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.KinhNghiem)</dd>
+                <dt class="col-sm-4">Giới thiệu</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.GioiThieu)</dd>
+                <dt class="col-sm-4">Trạng thái</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.TrangThai)</dd>
+                <dt class="col-sm-4">Phòng khám (mã)</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.MaPhongKhamNavigation.MaPhongKham)</dd>
+                <dt class="col-sm-4">Tài khoản (mã)</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.MaTaiKhoanNavigation.MaTaiKhoan)</dd>
+            </dl>
+        </div>
+        <div class="card-footer bg-white d-flex gap-2">
+            <a asp-action="Edit" asp-route-id="@Model?.MaBacSi" class="btn btn-primary">Sửa</a>
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại danh sách</a>
+        </div>
+    </div>
 </div>

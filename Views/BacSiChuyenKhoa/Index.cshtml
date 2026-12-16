@@ -44,7 +44,7 @@
                         <th>Bác sĩ</th>
                         <th>Chuyên khoa</th>
                         <th>Chuyên khoa chính</th>
-                        <th class="text-center">Thao tác</th>
+                        <th class="text-end">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -79,33 +79,16 @@
                                         <span class="badge bg-secondary">Chuyên khoa phụ</span>
                                     }
                                 </td>
-                                <td class="text-center">
-                                    <div class="btn-group btn-group-sm">
-                                        <a asp-action="Details"
-                                           asp-route-maBacSi="@item.MaBacSi"
-                                           asp-route-maChuyenKhoa="@item.MaChuyenKhoa"
-                                           class="btn btn-outline-info">
-                                            Chi tiết
-                                        </a>
+                                <td class="cb-actions-td"><div class="cb-actions"><div class="cb-contents">
+                                        <a asp-action="Details" asp-route-maBacSi="@item.MaBacSi" asp-route-maChuyenKhoa="@item.MaChuyenKhoa" class="cb-act cb-act-view" title="Chi tiết" aria-label="Chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a>
 
                                         @if (User.IsInRole("QuanTriVien"))
                                         {
-                                            <a asp-action="Edit"
-                                               asp-route-maBacSi="@item.MaBacSi"
-                                               asp-route-maChuyenKhoa="@item.MaChuyenKhoa"
-                                               class="btn btn-outline-primary">
-                                                Sửa
-                                            </a>
+                                            <a asp-action="Edit" asp-route-maBacSi="@item.MaBacSi" asp-route-maChuyenKhoa="@item.MaChuyenKhoa" class="cb-act cb-act-edit" title="Sửa" aria-label="Sửa"><svg class="cb-ic"><use href="#i-pencil"/></svg></a>
 
-                                            <a asp-action="Delete"
-                                               asp-route-maBacSi="@item.MaBacSi"
-                                               asp-route-maChuyenKhoa="@item.MaChuyenKhoa"
-                                               class="btn btn-outline-danger">
-                                                Xóa
-                                            </a>
+                                            <a asp-action="Delete" asp-route-maBacSi="@item.MaBacSi" asp-route-maChuyenKhoa="@item.MaChuyenKhoa" class="cb-act cb-act-del" title="Xóa" aria-label="Xóa"><svg class="cb-ic"><use href="#i-trash"/></svg></a>
                                         }
-                                    </div>
-                                </td>
+                                    </div></div></td>
                             </tr>
 
                             stt++;

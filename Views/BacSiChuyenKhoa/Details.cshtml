@@ -1,36 +1,24 @@
 @model ClinicBook.Models.BacSiChuyenKhoa
 
 @{
-    ViewData["Title"] = "Details";
+    ViewData["Title"] = "Chi tiết phân công chuyên khoa";
 }
 
-<h1>Details</h1>
-
-<div>
-    <h4>BacSiChuyenKhoa</h4>
-    <hr />
-    <dl class="row">
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.LaChuyenKhoaChinh)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.LaChuyenKhoaChinh)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MaBacSiNavigation)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.MaBacSiNavigation.MaBacSi)
-        </dd>
-        <dt class = "col-sm-2">
-            @Html.DisplayNameFor(model => model.MaChuyenKhoaNavigation)
-        </dt>
-        <dd class = "col-sm-10">
-            @Html.DisplayFor(model => model.MaChuyenKhoaNavigation.MaChuyenKhoa)
-        </dd>
-    </dl>
-</div>
-<div>
-    @Html.ActionLink("Edit", "Edit", new { /* id = Model.PrimaryKey */ }) |
-    <a asp-action="Index">Back to List</a>
+<div class="container py-2" style="max-width:820px">
+    <div class="card">
+        <div class="card-header"><h5 class="mb-0">Chi tiết phân công chuyên khoa</h5></div>
+        <div class="card-body">
+            <dl class="row cb-dl mb-0">
+                <dt class="col-sm-4">Chuyên khoa chính</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.LaChuyenKhoaChinh)</dd>
+                <dt class="col-sm-4">Bác sĩ (mã)</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.MaBacSiNavigation.MaBacSi)</dd>
+                <dt class="col-sm-4">Chuyên khoa (mã)</dt>
+                <dd class="col-sm-8">@Html.DisplayFor(model => model.MaChuyenKhoaNavigation.MaChuyenKhoa)</dd>
+            </dl>
+        </div>
+        <div class="card-footer bg-white d-flex gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">Quay lại danh sách</a>
+        </div>
+    </div>
 </div>
