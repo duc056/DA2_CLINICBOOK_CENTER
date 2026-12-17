@@ -162,8 +162,31 @@ namespace ClinicBook.Controllers
             if (phongKham == null)
                 return NotFound();
 
-            _context.PhongKhams.Remove(phongKham);
-            await _context.SaveChangesAsync();
+            // Phòng khám còn bác sĩ hoặc lịch hẹn thì không được xóa.
+            bool dangDuocDung =
+                await _context.BacSis.AnyAsync(x => x.MaPhongKham == id) ||
+                await _context.LichHens.AnyAsync(x => x.MaPhongKham == id);
+
+            if (dangDuocDung)
+            {
+                TempData["Error"] =
+                    "Không thể xóa phòng khám vì vẫn còn bác sĩ hoặc lịch hẹn liên quan. Bạn nên chuyển phòng khám sang ngừng hoạt động.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                _context.PhongKhams.Remove(phongKham);
+                await _context.SaveChangesAsync();
+
+                TempData["Success"] = "Xóa phòng khám thành công.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Error"] =
+                    "Không thể xóa phòng khám vì vẫn còn dữ liệu liên quan trong hệ thống.";
+            }
 
             return RedirectToAction(nameof(Index));
         }

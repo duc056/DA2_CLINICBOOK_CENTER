@@ -63,6 +63,40 @@ namespace ClinicBook.Controllers
             }
         }
 
+        // Không cho khai báo nghỉ khi còn lịch hẹn chưa xử lý trong khoảng nghỉ.
+        private async Task KiemTraTrungLichHen(NgayNghi ngayNghi)
+        {
+            // Để trống giờ nghĩa là nghỉ cả ngày.
+            DateTime batDau = ngayNghi.NgayNghi1.ToDateTime(
+                ngayNghi.GioBatDau ?? TimeOnly.MinValue);
+
+            DateTime ketThuc = ngayNghi.GioKetThuc.HasValue
+                ? ngayNghi.NgayNghi1.ToDateTime(ngayNghi.GioKetThuc.Value)
+                : ngayNghi.NgayNghi1.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+            var lichTrung = await _context.LichHens
+                .Where(l =>
+                    l.MaBacSi == ngayNghi.MaBacSi &&
+                    (l.TrangThai == "ChoXacNhan" ||
+                     l.TrangThai == "DaXacNhan") &&
+                    l.ThoiGianBatDau < ketThuc &&
+                    l.ThoiGianKetThuc > batDau)
+                .OrderBy(l => l.ThoiGianBatDau)
+                .Select(l => new { l.MaLichHen, l.ThoiGianBatDau })
+                .ToListAsync();
+
+            if (lichTrung.Count == 0)
+                return;
+
+            string danhSach = string.Join(", ", lichTrung.Select(l =>
+                $"#{l.MaLichHen} ({l.ThoiGianBatDau:HH:mm dd/MM/yyyy})"));
+
+            ModelState.AddModelError(
+                "",
+                $"Bác sĩ còn {lichTrung.Count} lịch hẹn trong thời gian nghỉ: {danhSach}. " +
+                "Vui lòng đổi hoặc hủy các lịch này trước khi khai báo ngày nghỉ.");
+        }
+
         [Authorize(Roles = "QuanTriVien,NhanVienTiepNhan,BacSi")]
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
@@ -181,6 +215,9 @@ namespace ClinicBook.Controllers
             KiemTraThoiGian(ngayNghi);
 
             if (ModelState.IsValid)
+                await KiemTraTrungLichHen(ngayNghi);
+
+            if (ModelState.IsValid)
             {
                 ngayNghi.NgayTao = DateTime.Now;
 
@@ -246,6 +283,16 @@ namespace ClinicBook.Controllers
 
             BoQuaKiemTraNavigation();
             KiemTraThoiGian(model);
+
+            // Chỉ kiểm tra lại khi bác sĩ hoặc thời gian nghỉ thay đổi.
+            bool doiThoiGian =
+                ngayNghi.MaBacSi != model.MaBacSi ||
+                ngayNghi.NgayNghi1 != model.NgayNghi1 ||
+                ngayNghi.GioBatDau != model.GioBatDau ||
+                ngayNghi.GioKetThuc != model.GioKetThuc;
+
+            if (ModelState.IsValid && doiThoiGian)
+                await KiemTraTrungLichHen(model);
 
             if (!ModelState.IsValid)
             {

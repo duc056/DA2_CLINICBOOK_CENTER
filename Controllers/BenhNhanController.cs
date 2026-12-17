@@ -105,6 +105,9 @@ namespace ClinicBook.Controllers
         public async Task<IActionResult> Create(
             [Bind("MaTaiKhoan,NgaySinh,GioiTinh,DiaChi")] BenhNhan benhNhan)
         {
+            // Biểu mẫu chỉ gửi mã tài khoản, không gửi đối tượng điều hướng.
+            ModelState.Remove(nameof(BenhNhan.MaTaiKhoanNavigation));
+
             if (ModelState.IsValid)
             {
                 bool daCoHoSo = await _context.BenhNhans
@@ -152,6 +155,8 @@ namespace ClinicBook.Controllers
         {
             if (id != model.MaBenhNhan)
                 return NotFound();
+
+            ModelState.Remove(nameof(BenhNhan.MaTaiKhoanNavigation));
 
             if (!ModelState.IsValid)
             {
@@ -211,8 +216,30 @@ namespace ClinicBook.Controllers
             if (benhNhan == null)
                 return NotFound();
 
-            _context.BenhNhans.Remove(benhNhan);
-            await _context.SaveChangesAsync();
+            // Bệnh nhân đã có lịch hẹn thì phải giữ hồ sơ.
+            bool coLichHen = await _context.LichHens
+                .AnyAsync(x => x.MaBenhNhan == id);
+
+            if (coLichHen)
+            {
+                TempData["Error"] =
+                    "Không thể xóa hồ sơ bệnh nhân vì đã có lịch hẹn liên quan.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                _context.BenhNhans.Remove(benhNhan);
+                await _context.SaveChangesAsync();
+
+                TempData["Success"] = "Xóa hồ sơ bệnh nhân thành công.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Error"] =
+                    "Không thể xóa hồ sơ bệnh nhân vì vẫn còn dữ liệu liên quan trong hệ thống.";
+            }
             return RedirectToAction(nameof(Index));
         }
 

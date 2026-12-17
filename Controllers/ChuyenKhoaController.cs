@@ -73,7 +73,7 @@ namespace ClinicBook.Controllers
         [Authorize(Roles = "QuanTriVien")]
         public IActionResult Create()
         {
-            return View();
+            return View(new ChuyenKhoa { TrangThai = true });
         }
 
         [HttpPost]
@@ -82,11 +82,24 @@ namespace ClinicBook.Controllers
         public async Task<IActionResult> Create(
             [Bind("TenChuyenKhoa,MoTa,TrangThai")] ChuyenKhoa chuyenKhoa)
         {
+            await KiemTraTrungTen(chuyenKhoa);
+
             if (ModelState.IsValid)
             {
-                _context.ChuyenKhoas.Add(chuyenKhoa);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
+                try
+                {
+                    _context.ChuyenKhoas.Add(chuyenKhoa);
+                    await _context.SaveChangesAsync();
+
+                    TempData["Success"] = "Thêm chuyên khoa thành công.";
+                    return RedirectToAction(nameof(Index));
+                }
+                catch (DbUpdateException)
+                {
+                    ModelState.AddModelError(
+                        "",
+                        "Không thể thêm chuyên khoa. Tên chuyên khoa có thể đã tồn tại.");
+                }
             }
 
             return View(chuyenKhoa);
@@ -115,6 +128,8 @@ namespace ClinicBook.Controllers
         {
             if (id != model.MaChuyenKhoa)
                 return NotFound();
+
+            await KiemTraTrungTen(model);
 
             if (!ModelState.IsValid)
                 return View(model);
@@ -157,10 +172,52 @@ namespace ClinicBook.Controllers
             if (chuyenKhoa == null)
                 return NotFound();
 
-            _context.ChuyenKhoas.Remove(chuyenKhoa);
-            await _context.SaveChangesAsync();
+            // Chuyên khoa đang phân công cho bác sĩ thì không được xóa.
+            bool dangDuocDung = await _context.BacSiChuyenKhoas
+                .AnyAsync(x => x.MaChuyenKhoa == id);
+
+            if (dangDuocDung)
+            {
+                TempData["Error"] =
+                    "Không thể xóa chuyên khoa vì đang được phân công cho bác sĩ. Bạn nên chuyển chuyên khoa sang ngừng hoạt động.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                _context.ChuyenKhoas.Remove(chuyenKhoa);
+                await _context.SaveChangesAsync();
+
+                TempData["Success"] = "Xóa chuyên khoa thành công.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Error"] =
+                    "Không thể xóa chuyên khoa vì vẫn còn dữ liệu liên quan trong hệ thống.";
+            }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // Tên chuyên khoa là duy nhất (ràng buộc UNIQUE trong CSDL).
+        private async Task KiemTraTrungTen(ChuyenKhoa chuyenKhoa)
+        {
+            if (string.IsNullOrWhiteSpace(chuyenKhoa.TenChuyenKhoa))
+                return;
+
+            chuyenKhoa.TenChuyenKhoa = chuyenKhoa.TenChuyenKhoa.Trim();
+
+            bool daTonTai = await _context.ChuyenKhoas.AnyAsync(x =>
+                x.TenChuyenKhoa == chuyenKhoa.TenChuyenKhoa &&
+                x.MaChuyenKhoa != chuyenKhoa.MaChuyenKhoa);
+
+            if (daTonTai)
+            {
+                ModelState.AddModelError(
+                    nameof(ChuyenKhoa.TenChuyenKhoa),
+                    "Tên chuyên khoa đã tồn tại.");
+            }
         }
     }
 }

@@ -14,10 +14,14 @@ namespace ClinicBook.Controllers.Api;
 public class LichHenApiController : ControllerBase
 {
     private readonly ClinicBookContext _context;
+    private readonly ILogger<LichHenApiController> _logger;
 
-    public LichHenApiController(ClinicBookContext context)
+    public LichHenApiController(
+        ClinicBookContext context,
+        ILogger<LichHenApiController> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     // GET: api/lich-hen
@@ -145,6 +149,7 @@ public class LichHenApiController : ControllerBase
         [FromBody] CapNhatTrangThaiRequest request)
     {
         var lichHen = await _context.LichHens
+            .AsNoTracking()
             .FirstOrDefaultAsync(l => l.MaLichHen == id);
 
         if (lichHen == null)
@@ -171,22 +176,44 @@ public class LichHenApiController : ControllerBase
         if (!int.TryParse(maTaiKhoanText, out int maTaiKhoan))
             return Unauthorized(new { message = "Không xác định được tài khoản." });
 
-        lichHen.TrangThai = trangThaiMoi;
-        lichHen.NgayCapNhat = DateTime.Now;
+        // Các bước chuyển được phép, giống trang danh sách lịch hẹn.
+        // DaKham chỉ được đặt khi bác sĩ lưu kết quả khám.
+        bool chuyenHopLe =
+            (trangThaiCu == "ChoXacNhan" &&
+                (trangThaiMoi == "DaXacNhan" || trangThaiMoi == "DaHuy")) ||
+            (trangThaiCu == "DaXacNhan" && trangThaiMoi == "DaHuy");
 
-        _context.LichSuLichHens.Add(new LichSuLichHen
+        if (!chuyenHopLe)
         {
-            MaLichHen = lichHen.MaLichHen,
-            TrangThaiCu = trangThaiCu,
-            TrangThaiMoi = trangThaiMoi,
-            MaTaiKhoan = maTaiKhoan,
-            ThoiGianThayDoi = DateTime.Now,
-            GhiChu = string.IsNullOrWhiteSpace(request.GhiChu)
-                ? "Cập nhật trạng thái qua API"
-                : request.GhiChu.Trim()
-        });
+            return BadRequest(new
+            {
+                message = $"Không thể chuyển lịch hẹn từ {trangThaiCu} sang {trangThaiMoi}."
+            });
+        }
 
-        await _context.SaveChangesAsync();
+        string ghiChu = string.IsNullOrWhiteSpace(request.GhiChu)
+            ? "Cập nhật trạng thái qua API"
+            : request.GhiChu.Trim();
+
+        try
+        {
+            // Stored procedure khóa dòng, kiểm tra quyền, cập nhật và ghi lịch sử.
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"EXEC dbo.sp_CapNhatTrangThaiLichHen @MaLichHen={id}, @TrangThaiMoi={trangThaiMoi}, @MaTaiKhoan={maTaiKhoan}, @GhiChu={ghiChu}");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi cập nhật trạng thái lịch hẹn {MaLichHen} qua API.", id);
+
+            // Chỉ trả thông báo nghiệp vụ do stored procedure THROW (mã >= 50000).
+            if (ex.GetBaseException() is Microsoft.Data.SqlClient.SqlException loiSql &&
+                loiSql.Number >= 50000)
+            {
+                return BadRequest(new { message = loiSql.Message });
+            }
+
+            return StatusCode(500, new { message = "Không thể cập nhật trạng thái lịch hẹn." });
+        }
 
         return Ok(new
         {

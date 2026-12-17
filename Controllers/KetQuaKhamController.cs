@@ -253,6 +253,11 @@ namespace ClinicBook.Controllers
                     nameof(KetQuaKham.MaBacSi),
                     "Vui lòng chọn bác sĩ.");
 
+            if (string.IsNullOrWhiteSpace(ketQuaKham.KetQua))
+                ModelState.AddModelError(
+                    nameof(KetQuaKham.KetQua),
+                    "Vui lòng nhập kết quả khám.");
+
             // Kiểm tra validation trước khi mở giao dịch.
             if (!ModelState.IsValid)
             {
@@ -290,6 +295,12 @@ namespace ClinicBook.Controllers
                     ModelState.AddModelError(
                         nameof(KetQuaKham.MaLichHen),
                         "Chỉ được lập kết quả cho lịch hẹn đã xác nhận.");
+                }
+                else if (lichHen.ThoiGianBatDau > DateTime.Now)
+                {
+                    ModelState.AddModelError(
+                        nameof(KetQuaKham.MaLichHen),
+                        "Chưa đến giờ khám, chưa thể lập kết quả.");
                 }
                 else if (await _context.KetQuaKhams.AnyAsync(
                     k => k.MaLichHen == ketQuaKham.MaLichHen))

@@ -87,6 +87,9 @@ namespace ClinicBook.Controllers
             [Bind("MaVaiTro,TenDangNhap,Email,MatKhauHash,HoTen,SoDienThoai,AnhDaiDien,TrangThai")]
             TaiKhoan taiKhoan)
         {
+            // Biểu mẫu chỉ gửi mã vai trò, không gửi đối tượng điều hướng.
+            ModelState.Remove(nameof(TaiKhoan.MaVaiTroNavigation));
+
             if (string.IsNullOrWhiteSpace(taiKhoan.MatKhauHash))
                 ModelState.AddModelError("MatKhauHash", "Vui lòng nhập mật khẩu.");
 
