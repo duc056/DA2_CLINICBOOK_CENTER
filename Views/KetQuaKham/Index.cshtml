@@ -1,10 +1,22 @@
 @model IEnumerable<ClinicBook.Models.KetQuaKham>
 
 @{
+    // Chỉ bác sĩ và quản trị viên được lập, sửa, xóa kết quả khám.
+    bool duocSua = User.IsInRole("BacSi") || User.IsInRole("QuanTriVien");
     ViewData["Title"] = "Quản lý kết quả khám";
 }
 
 <div class="container-fluid py-4">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="fw-bold mb-1">
@@ -15,9 +27,12 @@
             </p>
         </div>
 
+        @if (duocSua)
+        {
         <a asp-action="Create" class="btn btn-primary">
                         Thêm kết quả khám
         </a>
+        }
     </div>
 
     <div class="card border-0 shadow-sm">
@@ -38,9 +53,12 @@
                     <p class="text-muted mb-3">
                         Hiện chưa có dữ liệu kết quả khám nào trong hệ thống.
                     </p>
+                    @if (duocSua)
+                    {
                     <a asp-action="Create" class="btn btn-primary">
                                                 Thêm kết quả đầu tiên
                     </a>
+                    }
                 </div>
             }
             else
@@ -99,8 +117,11 @@
                                     </td>
                                     <td class="cb-actions-td"><div class="cb-actions"><div class="cb-contents">
                                             <a asp-action="Details" asp-route-id="@item.MaKetQua" class="cb-act cb-act-view" title="Chi tiết" aria-label="Chi tiết"><svg class="cb-ic"><use href="#i-eye"/></svg></a>
+                                            @if (duocSua)
+                                            {
                                             <a asp-action="Edit" asp-route-id="@item.MaKetQua" class="cb-act cb-act-edit" title="Sửa" aria-label="Sửa"><svg class="cb-ic"><use href="#i-pencil"/></svg></a>
                                             <a asp-action="Delete" asp-route-id="@item.MaKetQua" class="cb-act cb-act-del" title="Xóa" aria-label="Xóa"><svg class="cb-ic"><use href="#i-trash"/></svg></a>
+                                            }
                                         </div></div></td>
                                 </tr>
                             }
